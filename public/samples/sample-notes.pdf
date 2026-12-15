@@ -1,0 +1,81 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 350 >>
+stream
+BT
+/F1 24 Tf
+56 760 Td
+(Projectile motion) Tj
+/F1 14 Tf
+0 -34 Td
+(Physics - sample class notes) Tj
+0 -24 Td
+() Tj
+0 -24 Td
+(Time of flight:  T = 2u sin\(a\) / g) Tj
+0 -24 Td
+(Maximum height:  H = u^2 sin^2\(a\) / 2g) Tj
+0 -24 Td
+(Range:  R = u^2 sin\(2a\) / g) Tj
+0 -24 Td
+() Tj
+0 -24 Td
+(JAMB tip: 45 degrees gives the maximum range.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 294 >>
+stream
+BT
+/F1 24 Tf
+56 760 Td
+(Worked example) Tj
+/F1 14 Tf
+0 -34 Td
+() Tj
+0 -24 Td
+(A ball is thrown at 20 m/s at 30 degrees.) Tj
+0 -24 Td
+(T = 2\(20\)\(0.5\) / 10 = 2 s) Tj
+0 -24 Td
+(H = 400\(0.25\) / 20 = 5 m) Tj
+0 -24 Td
+() Tj
+0 -24 Td
+(This is sample content for development only.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+0000000718 00000 n 
+0000000844 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1189
+%%EOF

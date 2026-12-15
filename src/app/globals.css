@@ -1,26 +1,76 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* LessonLive design tokens, taken from the UI design file. */
+@theme {
+  --color-ink: #14181f;
+  --color-muted: #59605a;
+  --color-canvas: #f6f4ee;
+  --color-line: #e4e0d4;
+  --color-line-strong: #c9c3b2;
+
+  --color-brand: #0f6b4a;
+  --color-brand-dark: #0b5238;
+  --color-brand-soft: #e5f0ea;
+  --color-brand-border: #cfe3d8;
+  --color-forest: #0e2a20;
+  --color-forest-card: #16382b;
+  --color-forest-text: #cfe3da;
+  --color-forest-muted: #8db3a3;
+  --color-body-on-soft: #2e3a33;
+
+  --color-sun: #f2b01e;
+  --color-sun-soft: #fcefc9;
+  --color-sun-ink: #6b4a00;
+
+  --color-sky: #1f5fbf;
+  --color-sky-soft: #e3ecfa;
+  --color-sky-ink: #1b4c9c;
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fbe3e0;
+
+  --color-stone-soft: #ece8db;
+  --color-stone-ink: #3f453c;
+  --color-table-head: #faf8f2;
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    /* Keeps anchored sections clear of the sticky header. */
+    scroll-padding-top: 88px;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display font-semibold;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility container-page {
+  @apply mx-auto w-full max-w-[1200px] px-4 sm:px-8;
+}
+
+@utility eyebrow {
+  @apply text-[11.5px] font-semibold uppercase tracking-[0.07em] text-muted;
+}
+
+@utility source-note {
+  @apply text-xs text-muted;
+
+  & a {
+    @apply text-brand-dark underline-offset-2 hover:underline;
+  }
 }
