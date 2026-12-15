@@ -5,7 +5,7 @@ Next.js 16 · TypeScript · Tailwind v4 · MongoDB · Better Auth
 ## Run it
 
 ```bash
-cp .env.example .env.local   # then fill it in (see below)
+touch .env.local             # then fill it in (see Settings below)
 npm install
 npm run dev                  # http://localhost:3000
 ```
@@ -23,6 +23,9 @@ shows on screen.
 | `BETTER_AUTH_URL` | The address of the app, e.g. `http://localhost:3000` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the Google OAuth client (below) |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | Support number, e.g. `2348031234567`. Until set, WhatsApp buttons open the Help page |
+| `NEXT_PUBLIC_CATCHUP_URL` | The CatchUp Edu website. Until set, its page says "coming soon" |
+| `PAYSTACK_SECRET_KEY` | Paystack secret key (`sk_test_…` while testing). Until set, development uses a test payment page |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email through Resend. Until set, emails print in the terminal |
 
 Restart `npm run dev` after changing `.env.local`.
 
