@@ -32,7 +32,7 @@ export default function HomePage() {
         <FinalCta />
       </main>
       <SiteFooter sources />
-      <MobileSignupBar />
+      <MobileSignupBar watch="hero-signup" />
     </div>
   );
 }

@@ -34,7 +34,7 @@ export function Hero() {
         </p>
 
         <div className="flex flex-col items-start gap-2.5">
-          <ButtonLink href="/signup" size="lg" className="w-full sm:w-auto">
+          <ButtonLink id="hero-signup" href="/signup" size="lg" className="w-full sm:w-auto">
             Sign up
           </ButtonLink>
           <p className="text-[13px] text-muted">
