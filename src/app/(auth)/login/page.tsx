@@ -7,7 +7,7 @@ import { Notice } from "@/components/forms/Notice";
 import { getCurrentUser, nextStepPath } from "@/lib/auth/users";
 import { LoginForm } from "./LoginForm";
 
-export const metadata: Metadata = { title: "Log in or sign up – LessonLive" };
+export const metadata: Metadata = { title: "Log in or sign up – LiveLesson" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
@@ -31,7 +31,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           href="/login/help"
           className="inline-flex min-h-11 items-center font-semibold text-brand hover:underline"
         >
-          Lost access? Re-verify with a code
+          Can’t get into your Google account?
         </Link>
         <p className="text-xs text-muted [&_a]:text-brand [&_a]:underline">
           Teacher or admin? <Link href="/staff/login">Log in here</Link>.
@@ -49,9 +49,9 @@ async function LoginEntry({ searchParams }: Pick<PageProps<"/login">, "searchPar
   const user = await getCurrentUser();
   if (user) redirect(nextStepPath(user));
   const params = await searchParams;
-  // Set by Better Auth when Google sign-in is cancelled or fails.
-  const initialError = params.error
-    ? "Google sign-in did not finish. Try again, or use your email."
-    : undefined;
+  // Set by Better Auth when Google sign-in is cancelled, fails or is refused.
+  // One message for every reason, so it never reveals whether an account
+  // exists or belongs to staff (staff have the link below this form).
+  const initialError = params.error ? "Google sign-in did not finish. Try again, or use your email." : undefined;
   return <LoginForm initialError={initialError} />;
 }

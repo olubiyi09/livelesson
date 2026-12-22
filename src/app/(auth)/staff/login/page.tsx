@@ -6,7 +6,7 @@ import { AuthHeading, FormSkeleton, MobileLogo } from "@/components/auth/AuthPar
 import { getCurrentUser, nextStepPath } from "@/lib/auth/users";
 import { StaffLoginForm } from "./StaffLoginForm";
 
-export const metadata: Metadata = { title: "Teacher and admin log in – LessonLive" };
+export const metadata: Metadata = { title: "Teacher and admin log in – LiveLesson" };
 
 export default function StaffLoginPage() {
   return (

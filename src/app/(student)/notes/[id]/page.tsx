@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, FormSkeleton } from "@/components/auth/AuthParts";
 import { FileIcon, ListRow } from "@/components/student/parts";
+import { PdfPreview } from "@/components/student/PdfPreview";
 import { PageBody, PageHeader } from "@/components/student/StudentHeader";
 import { buttonClasses } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -12,7 +13,7 @@ import { getMaterialsFor, getNote } from "@/lib/student/data";
 import { SUBJECTS } from "@/lib/subjects";
 import { relativeDay } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Class notes – LessonLive" };
+export const metadata: Metadata = { title: "Class notes – LiveLesson" };
 
 export default function NotePage({ params }: PageProps<"/notes/[id]">) {
   return (
@@ -26,7 +27,7 @@ async function NoteViewer({ params }: Pick<PageProps<"/notes/[id]">, "params">) 
   const { id } = await params;
   const { subscription, now } = await getStudent();
   const note = await getNote(id);
-  if (!note || !subscription || !subscription.subjects.includes(note.subject)) notFound();
+  if (!note || !subscription) notFound();
   const materials = (await getMaterialsFor(note)).filter((m) => String(m._id) !== String(note._id));
   const isPdf = note.fileName.toLowerCase().endsWith(".pdf");
 
@@ -42,13 +43,15 @@ async function NoteViewer({ params }: Pick<PageProps<"/notes/[id]">, "params">) 
             </p>
           </div>
         </div>
-        <a href={note.fileUrl} download={note.fileName} className={buttonClasses({ className: "hidden lg:inline-flex" })}>
-          <Icon d={icons.download} className="size-5" />
-          Download {isPdf ? "PDF" : "file"}
-        </a>
+        <div className="hidden lg:block">
+          <a href={note.fileUrl} download={note.fileName} className={buttonClasses()}>
+            <Icon d={icons.download} className="size-5" />
+            Download {isPdf ? "PDF" : "file"}
+          </a>
+        </div>
       </PageHeader>
       <PageBody>
-        <div className="flex items-center justify-between gap-3">
+        <div className={`items-center justify-between gap-3 ${isPdf ? "hidden lg:flex" : "flex"}`}>
           <Chip>
             {isPdf ? "PDF" : "File"}
             {note.pages ? ` · ${note.pages} pages` : ""}
@@ -58,13 +61,31 @@ async function NoteViewer({ params }: Pick<PageProps<"/notes/[id]">, "params">) 
             <Icon d={icons.external} className="size-4" />
           </a>
         </div>
-        <div className="grid gap-4 lg:grid-cols-[1fr_300px] lg:items-start">
+        {isPdf && (
+          // Phones: the phone's own PDF viewer, which works offline once downloaded.
+          <section aria-label="Class notes" className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 lg:hidden">
+            <div className="flex items-center gap-3">
+              <FileIcon />
+              <div className="min-w-0">
+                <div className="truncate font-semibold">{note.fileName}</div>
+                <div className="text-[13px] text-muted">PDF{note.pages ? ` · ${note.pages} pages` : ""}</div>
+              </div>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <a href={note.fileUrl} target="_blank" rel="noopener" className={buttonClasses({ size: "lg" })}>
+                <Icon d={icons.external} className="size-5" />
+                Open notes
+              </a>
+              <a href={note.fileUrl} download={note.fileName} className={buttonClasses({ variant: "secondary", size: "lg" })}>
+                <Icon d={icons.download} className="size-5" />
+                Download PDF
+              </a>
+            </div>
+          </section>
+        )}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           {isPdf ? (
-            <iframe
-              src={`${note.fileUrl}#view=FitH`}
-              title={`${note.title} notes`}
-              className="h-[70vh] min-h-[420px] w-full rounded-2xl border border-line bg-white"
-            />
+            <PdfPreview src={note.fileUrl} title={`${note.title} notes`} />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={note.fileUrl} alt={note.title} className="w-full rounded-2xl border border-line bg-white" />
@@ -87,10 +108,12 @@ async function NoteViewer({ params }: Pick<PageProps<"/notes/[id]">, "params">) 
             </section>
           )}
         </div>
-        <a href={note.fileUrl} download={note.fileName} className={buttonClasses({ size: "lg", className: "w-full lg:hidden" })}>
-          <Icon d={icons.download} className="size-5" />
-          Download {isPdf ? "PDF" : "file"}
-        </a>
+        {!isPdf && (
+          <a href={note.fileUrl} download={note.fileName} className={buttonClasses({ size: "lg", className: "w-full lg:hidden" })}>
+            <Icon d={icons.download} className="size-5" />
+            Download file
+          </a>
+        )}
       </PageBody>
     </>
   );

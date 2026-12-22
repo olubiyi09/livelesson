@@ -28,10 +28,10 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
             ))}
           </ul>
         </div>
-        <p className="text-xs text-forest-muted">One plan covers every exam you choose.</p>
+        <p className="text-xs text-forest-muted">One subscription covers every exam and subject.</p>
       </aside>
 
-      <main className="flex justify-center px-4 pt-6 pb-10 min-[860px]:items-center min-[860px]:px-16 min-[860px]:py-12">
+      <main id="main" className="flex justify-center px-4 pt-6 pb-10 min-[860px]:items-center min-[860px]:px-16 min-[860px]:py-12">
         <div className="flex w-full max-w-[420px] flex-col gap-6">{children}</div>
       </main>
     </div>

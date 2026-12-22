@@ -1,5 +1,5 @@
 import Image from "next/image";
-import heroImage from "../../../public/images/hero-student.png";
+import heroImage from "../../../public/images/hero-student.jpg";
 import { ButtonLink } from "@/components/ui/Button";
 
 const trustPoints = [
@@ -15,7 +15,7 @@ export function Hero() {
       className="container-page grid items-center gap-10 py-10 md:py-14 lg:grid-cols-2 lg:gap-12"
     >
       <div className="flex flex-col gap-[22px]">
-        <span className="inline-flex h-auto min-h-[26px] items-center self-start rounded-full bg-sun-soft px-2.5 py-1 text-xs font-semibold text-sun-ink">
+        <span className="orbit-border inline-flex h-auto min-h-[26px] items-center self-start rounded-full px-2.5 py-1 text-xs font-semibold text-sun-ink">
           Online live classes · JAMB · WAEC · NECO · GCE
         </span>
 
@@ -23,18 +23,17 @@ export function Hero() {
           id="hero-title"
           className="text-[34px] leading-[1.08] sm:text-[44px] lg:text-[54px] lg:leading-[1.04]"
         >
-          Pass JAMB, WAEC and NECO with live classes you can join from your
-          phone
+          Pass JAMB, WAEC, NECO and GCE with live classes you can join from
+          your phone
         </h1>
 
         <p className="text-base leading-normal text-muted sm:text-lg">
           Learn live with a teacher, see your timetable in one place, and get
-          the notes from every class. Writing this year or next, start when you
-          are ready. Create your account, then choose a package.
+          the notes from every class, whether you write this year or next.
         </p>
 
         <div className="flex flex-col items-start gap-2.5">
-          <ButtonLink id="hero-signup" href="/signup" size="lg" className="w-full sm:w-auto">
+          <ButtonLink id="hero-signup" href="/login" size="lg" className="w-full sm:w-auto">
             Sign up
           </ButtonLink>
           <p className="text-[13px] text-muted">

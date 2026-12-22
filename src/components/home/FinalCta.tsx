@@ -8,9 +8,9 @@ export function FinalCta({ title = "Your next class could be tonight." }: { titl
           {title}
         </h2>
         <p className="max-w-[560px] text-base text-forest-text sm:text-[17px]">
-          Sign up with Google or your email, choose a package, and join a live class.
+          Sign up with Google or your email, subscribe, and join a live class.
         </p>
-        <ButtonLink href="/signup" variant="sun" size="lg" className="px-9!">
+        <ButtonLink href="/login" variant="sun" size="lg" className="px-9!">
           Sign up
         </ButtonLink>
       </div>

@@ -9,11 +9,12 @@ import { relativeDay } from "@/lib/time";
 
 export const examTone: Record<ExamCode, Tone> = { JAMB: "blue", WAEC: "yellow", NECO: "green", GCE: "stone" };
 
-export function ExamChips({ exams }: { exams: ExamCode[] }) {
+/** `onGreen`: the chips sit on a light green card, where the green chip would vanish, so it turns white. */
+export function ExamChips({ exams, onGreen = false }: { exams: ExamCode[]; onGreen?: boolean }) {
   return (
     <>
       {exams.map((exam) => (
-        <Chip key={exam} tone={examTone[exam]}>
+        <Chip key={exam} tone={onGreen && examTone[exam] === "green" ? "white" : examTone[exam]}>
           {exam}
         </Chip>
       ))}
@@ -22,7 +23,7 @@ export function ExamChips({ exams }: { exams: ExamCode[] }) {
 }
 
 /** "Physics: Projectile motion" */
-export function classTitle(cls: ClassDoc) {
+export function classTitle(cls: Pick<ClassDoc, "subject" | "topic">) {
   return cls.topic ? `${SUBJECTS[cls.subject].name}: ${cls.topic}` : SUBJECTS[cls.subject].name;
 }
 

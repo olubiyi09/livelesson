@@ -7,7 +7,7 @@ import { getEmailCodeStatus } from "@/lib/auth/email-code";
 import { getPendingEmail } from "@/lib/auth/pending-email";
 import { VerifyForm } from "./VerifyForm";
 
-export const metadata: Metadata = { title: "Enter the code – LessonLive" };
+export const metadata: Metadata = { title: "Enter the code – LiveLesson" };
 
 export default function VerifyPage() {
   return (
@@ -18,7 +18,7 @@ export default function VerifyPage() {
       </Suspense>
       <Notice tone="plain">
         Never share this code with anyone, even someone who says they are from
-        LessonLive.
+        LiveLesson.
       </Notice>
     </>
   );

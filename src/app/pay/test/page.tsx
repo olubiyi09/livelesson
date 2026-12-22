@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth/users";
 import { collections } from "@/lib/db/collections";
 import { formatNaira } from "@/lib/packages";
 
-export const metadata: Metadata = { title: "Test payment – LessonLive", robots: { index: false } };
+export const metadata: Metadata = { title: "Test payment – LiveLesson", robots: { index: false } };
 
 /**
  * Development only. Stands in for Paystack until PAYSTACK_SECRET_KEY is set,
@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Test payment – LessonLive", robots
 export default function TestPaymentPage({ searchParams }: PageProps<"/pay/test">) {
   if (isProduction) notFound();
   return (
-    <main className="grid min-h-screen place-items-center bg-canvas p-4">
+    <main id="main" className="grid min-h-screen place-items-center bg-canvas p-4">
       <div className="flex w-full max-w-[420px] flex-col gap-5 rounded-3xl border border-line bg-white p-6">
         <Logo />
         <Suspense fallback={<FormSkeleton rows={3} />}>
@@ -46,7 +46,7 @@ async function TestPayment({ searchParams }: Pick<PageProps<"/pay/test">, "searc
       <>
         <h1 className="text-[22px]">Nothing to pay</h1>
         <p className="text-muted">This payment link has expired or was already used.</p>
-        <ButtonLink href={sub ? `/payment/${sub._id}` : "/packages"}>Continue</ButtonLink>
+        <ButtonLink href={sub ? `/payment/${sub._id}` : "/subscribe"}>Continue</ButtonLink>
       </>
     );
   }

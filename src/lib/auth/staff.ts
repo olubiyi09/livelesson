@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { getAuth } from "./auth";
-import { isStaffRole } from "./roles";
+import { isStaffRole, isTempPasswordExpired, tempPasswordExpiry } from "./roles";
 
 /** Teacher and admin log-in with email and password. */
 export type StaffSignInResult = { ok: true; userId: string } | { ok: false };
@@ -14,6 +14,10 @@ export async function staffSignIn(email: string, password: string): Promise<Staf
   // a wrong password, so this form does not reveal who has an account.
   const found = await ctx.internalAdapter.findUserByEmail(email);
   if (!found || !isStaffRole((found.user as { role?: unknown }).role)) return { ok: false };
+  // An unused temporary password expires; the answer is the same as a wrong password.
+  if (isTempPasswordExpired(found.user as { mustChangePassword?: unknown; tempPasswordExpiresAt?: unknown })) {
+    return { ok: false };
+  }
 
   try {
     const result = await getAuth().api.signInEmail({
@@ -27,12 +31,21 @@ export async function staffSignIn(email: string, password: string): Promise<Staf
   }
 }
 
-/** First log-in: replaces the temporary password with one the person chose. */
+/**
+ * First log-in: replaces the temporary password with one the person chose,
+ * and ends every other session of theirs (the one in use stays signed in).
+ */
 export async function setOwnPassword(userId: string, password: string) {
   const ctx = await getAuth().$context;
+  const current = await getAuth().api.getSession({ headers: await headers() });
+  if (!current || current.user.id !== userId) throw new Error("Not signed in as this user");
   const hash = await ctx.password.hash(password);
   await ctx.internalAdapter.updatePassword(userId, hash);
-  await ctx.internalAdapter.updateUser(userId, { mustChangePassword: false });
+  await ctx.internalAdapter.updateUser(userId, { mustChangePassword: false, tempPasswordExpiresAt: null });
+  const sessions = await ctx.internalAdapter.listSessions(userId);
+  await Promise.all(
+    sessions.filter((s) => s.token !== current.session.token).map((s) => ctx.internalAdapter.deleteSession(s.token)),
+  );
 }
 
 // Easy to read out or type: no 0/O or 1/l/I.
@@ -43,7 +56,7 @@ export function makeTemporaryPassword() {
 }
 
 export type IssueStaffResult =
-  | { ok: true; userId: string; created: boolean; tempPassword: string }
+  | { ok: true; userId: string; created: boolean; tempPassword: string; role: "teacher" | "admin"; name: string }
   | { ok: false; error: string };
 
 /**
@@ -60,17 +73,27 @@ export async function issueStaffAccount(input: {
   const tempPassword = makeTemporaryPassword();
   const hash = await ctx.password.hash(tempPassword);
 
+  const tempPasswordExpiresAt = tempPasswordExpiry();
+
   const found = await ctx.internalAdapter.findUserByEmail(input.email);
   let userId: string;
+  let role: "teacher" | "admin" = input.role;
+  let name = input.name ?? "";
   if (found) {
-    const role = (found.user as { role?: unknown }).role;
-    if (!isStaffRole(role)) return { ok: false, error: "This email belongs to a student account." };
+    const existingRole = (found.user as { role?: unknown }).role;
+    if (!isStaffRole(existingRole)) return { ok: false, error: "This email belongs to a student account." };
     userId = found.user.id;
-    await ctx.internalAdapter.updateUser(userId, { mustChangePassword: true, ...(input.name ? { name: input.name } : {}) });
+    role = existingRole;
+    name = input.name || found.user.name;
+    await ctx.internalAdapter.updateUser(userId, {
+      mustChangePassword: true,
+      tempPasswordExpiresAt,
+      ...(input.name ? { name: input.name } : {}),
+    });
   } else {
     if (!input.name) return { ok: false, error: "Enter their full name." };
     const user = await ctx.internalAdapter.createUser(
-      { email: input.email, name: input.name, emailVerified: true, role: input.role, mustChangePassword: true },
+      { email: input.email, name: input.name, emailVerified: true, role: input.role, mustChangePassword: true, tempPasswordExpiresAt },
       { method: "admin" },
     );
     userId = user.id;
@@ -83,5 +106,5 @@ export async function issueStaffAccount(input: {
   }
   // End their sessions, so the old password stops working everywhere.
   await ctx.internalAdapter.deleteUserSessions(userId);
-  return { ok: true, userId, created: !found, tempPassword };
+  return { ok: true, userId, created: !found, tempPassword, role, name };
 }

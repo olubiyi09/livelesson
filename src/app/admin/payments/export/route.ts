@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const now = new Date();
   const rows = await listPayments({ tab, search, now, limit: 10_000 });
 
-  const head = ["Reference", "Student", "Email", "Package", "Amount (NGN)", "Method", "Created", "Paid", "Status", "Access from", "Access until"];
+  const head = ["Reference", "Student", "Email", "Subscription", "Amount (NGN)", "Method", "Created", "Paid", "Status", "Access from", "Access until"];
   const lines = rows.map((r) =>
     [
       r._id,

@@ -4,7 +4,7 @@ export function Logo({ tone = "dark" }: { tone?: "dark" | "light" }) {
   return (
     <Link
       href="/"
-      className={`flex items-center gap-2.5 font-display text-lg font-bold tracking-[-0.01em] ${
+      className={`flex items-center gap-2.5 whitespace-nowrap font-display text-lg font-bold tracking-[-0.01em] ${
         tone === "light" ? "text-white" : "text-ink"
       }`}
     >
@@ -17,7 +17,7 @@ export function Logo({ tone = "dark" }: { tone?: "dark" | "light" }) {
           <path d="M4 20l4-1 11-11-3-3L5 16z" />
         </svg>
       </span>
-      LessonLive
+      LiveLesson
     </Link>
   );
 }

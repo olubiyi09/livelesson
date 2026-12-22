@@ -1,44 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, FormSkeleton } from "@/components/auth/AuthParts";
 import { PayForm } from "@/components/student/PayForm";
 import { ExamChips } from "@/components/student/parts";
+import { EXAMS } from "@/lib/exams";
 import { PageBody, PageHeader } from "@/components/student/StudentHeader";
 import { Chip } from "@/components/ui/Chip";
 import { Icon, icons } from "@/components/ui/Icon";
 import { formatNaira } from "@/lib/packages";
 import { getStudent } from "@/lib/student/context";
-import { getPackage } from "@/lib/student/data";
-import { SUBJECTS } from "@/lib/subjects";
+import { getPlan } from "@/lib/plan";
 import { formatDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Payment – LessonLive" };
+export const metadata: Metadata = { title: "Payment – LiveLesson" };
 
-export default function PayPage({ params }: PageProps<"/packages/[id]/pay">) {
+export default function PayPage() {
   return (
     <>
       <PageHeader>
         <div className="flex items-center gap-3">
-          <BackLink href="/packages" label="Back to packages" />
+          <BackLink href="/subscribe" label="Back" />
           <h1 className="text-[22px]">Payment</h1>
         </div>
       </PageHeader>
       <Suspense fallback={<div className="p-6"><FormSkeleton rows={4} /></div>}>
-        <Pay params={params} />
+        <Pay />
       </Suspense>
     </>
   );
 }
 
-const benefits = ["Live classes in your subjects", "Notes saved after every class", "Access to CatchUp Edu for past questions"];
+const benefits = ["Live classes in every subject, for every exam", "Notes saved after every class", "Access to CatchUp Edu for past questions"];
 
-async function Pay({ params }: Pick<PageProps<"/packages/[id]/pay">, "params">) {
-  const { id } = await params;
+async function Pay() {
   const { consentGiven, subscription } = await getStudent();
-  const pkg = await getPackage(id);
-  if (!pkg || !pkg.active) notFound();
+  const pkg = await getPlan();
 
   return (
     <PageBody>
@@ -47,22 +44,16 @@ async function Pay({ params }: Pick<PageProps<"/packages/[id]/pay">, "params">) 
           <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4">
             <h2 className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">Your package</h2>
             <div className="flex items-start justify-between gap-3">
-              <b className="font-display text-[18px] font-semibold">{pkg.name}</b>
-              <div className="flex flex-wrap justify-end gap-1.5">
-                <ExamChips exams={pkg.exams} />
-              </div>
+              <b className="font-display text-[18px] font-semibold">{pkg.name} package</b>
             </div>
-            <ul aria-label="Subjects" className="flex flex-wrap gap-2">
-              {pkg.subjects.map((s) => (
-                <li key={s}>
-                  <Chip tone="stone">{SUBJECTS[s].short}</Chip>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-wrap gap-1.5">
+              <ExamChips exams={[...EXAMS]} />
+              <Chip tone="stone">All subjects</Chip>
+            </div>
             <dl className="divide-y divide-line border-t border-line">
-              <div className="flex items-center justify-between py-3 text-[14px]">
+              <div className="flex items-center justify-between gap-3 py-3 text-[14px]">
                 <dt className="text-muted">Valid for</dt>
-                <dd className="font-semibold">{pkg.periodLabel}</dd>
+                <dd className="text-right font-semibold">{pkg.periodLabel}</dd>
               </div>
               <div className="flex items-center justify-between pt-3">
                 <dt className="font-semibold">Total</dt>
@@ -98,11 +89,12 @@ async function Pay({ params }: Pick<PageProps<"/packages/[id]/pay">, "params">) 
               </Link>
             </p>
           )}
-          <PayForm
-            packageId={pkg._id}
-            priceLabel={pkg.price ? formatNaira(pkg.price) : ""}
-            disabled={!consentGiven || !pkg.price}
-          />
+          {!pkg.active && (
+            <p className="rounded-xl border border-line bg-canvas p-3.5 text-[13.5px] text-muted">
+              Subscriptions are paused at the moment. Please check back soon.
+            </p>
+          )}
+          <PayForm priceLabel={pkg.price ? formatNaira(pkg.price) : ""} disabled={!consentGiven || !pkg.price || !pkg.active} />
         </section>
       </div>
     </PageBody>

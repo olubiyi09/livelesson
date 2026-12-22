@@ -11,7 +11,7 @@ import { formatNaira } from "@/lib/packages";
 import { SUBJECTS } from "@/lib/subjects";
 import { formatShortDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Overview – LessonLive admin" };
+export const metadata: Metadata = { title: "Overview – LiveLesson admin" };
 
 const RANGES = [7, 30, 90] as const;
 

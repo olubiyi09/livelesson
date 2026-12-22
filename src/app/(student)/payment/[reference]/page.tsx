@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FormSkeleton } from "@/components/auth/AuthParts";
+import { AutoRefresh } from "@/components/student/AutoRefresh";
 import { paidWithLabel } from "@/components/student/parts";
 import { PageBody } from "@/components/student/StudentHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon, icons } from "@/components/ui/Icon";
 import { formatNaira } from "@/lib/packages";
-import { confirmPaystackPayment } from "@/lib/payments/checkout";
+import { recordIfFailed } from "@/lib/payments/checkout";
 import { getStudent } from "@/lib/student/context";
 import { getPayment } from "@/lib/student/data";
 import { formatDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Payment – LessonLive" };
+export const metadata: Metadata = { title: "Payment – LiveLesson" };
 
 /** Where students land after paying: the result of one payment. */
 export default function PaymentResultPage({ params }: PageProps<"/payment/[reference]">) {
@@ -29,9 +30,10 @@ async function PaymentResult({ params }: Pick<PageProps<"/payment/[reference]">,
   let payment = await getPayment(user.id, reference);
   if (!payment) notFound();
 
-  // Paystack's webhook may not have arrived yet: ask Paystack directly.
+  // Only Paystack's webhook marks a payment paid. Until it arrives the page
+  // shows "Confirming" and checks again; a payment Paystack says failed is shown as failed.
   if (payment.status === "pending" && payment.provider === "paystack") {
-    await confirmPaystackPayment(reference);
+    await recordIfFailed(user.id, reference);
     payment = (await getPayment(user.id, reference))!;
   }
 
@@ -39,6 +41,7 @@ async function PaymentResult({ params }: Pick<PageProps<"/payment/[reference]">,
     const startsLater = payment.startsAt! > now;
     const rows: [string, string][] = [
       ["Package", `${payment.packageName} package`],
+      ["Includes", "All exams and subjects"],
       ["Paid with", paidWithLabel(payment)],
       ["Date", formatDate(payment.paidAt!)],
       ...(startsLater ? ([["Starts", formatDate(payment.startsAt!)]] as [string, string][]) : []),
@@ -51,7 +54,7 @@ async function PaymentResult({ params }: Pick<PageProps<"/payment/[reference]">,
         title="Payment received"
         body={
           startsLater
-            ? `Your renewal is paid. It starts on ${formatDate(payment.startsAt!)}, when your current package ends.`
+            ? `Your renewal is paid. It starts on ${formatDate(payment.startsAt!)}, when your current subscription ends.`
             : `Your ${payment.packageName} package is active. Your timetable is ready.`
         }
       >
@@ -92,8 +95,9 @@ async function PaymentResult({ params }: Pick<PageProps<"/payment/[reference]">,
         icon={icons.clock}
         tone="waiting"
         title="Confirming your payment"
-        body="We have not received confirmation yet. A bank transfer or USSD payment can take a few minutes. If money left your account, do not pay again: your package starts as soon as it is confirmed."
+        body="We are waiting for Paystack to confirm it. A bank transfer or USSD payment can take a few minutes. If money left your account, do not pay again: your subscription starts as soon as it is confirmed, and this page updates by itself."
       >
+        <AutoRefresh />
         <div className="grid w-full gap-3 sm:grid-cols-2">
           <ButtonLink href={`/payment/${payment._id}`} prefetch={false}>
             Check again
@@ -111,12 +115,12 @@ async function PaymentResult({ params }: Pick<PageProps<"/payment/[reference]">,
       icon={icons.close}
       tone="failed"
       title="The payment did not go through"
-      body="You have not been charged for this package. You can try again, or choose another way to pay."
+      body="You have not been charged. You can try again, or choose another way to pay."
     >
       <div className="grid w-full gap-3 sm:grid-cols-2">
-        <ButtonLink href={`/packages/${payment.packageId}/pay`}>Try again</ButtonLink>
-        <ButtonLink href="/packages" variant="secondary">
-          See packages
+        <ButtonLink href="/subscribe/pay">Try again</ButtonLink>
+        <ButtonLink href="/dashboard" variant="secondary">
+          Go to my dashboard
         </ButtonLink>
       </div>
     </Result>

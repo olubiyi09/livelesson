@@ -7,7 +7,6 @@ import { Parents } from "@/components/home/Parents";
 import { Pricing } from "@/components/home/Pricing";
 import { Teachers } from "@/components/home/Teachers";
 import { WhyStudentsStruggle } from "@/components/home/WhyStudentsStruggle";
-import { WhyUs } from "@/components/home/WhyUs";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { MobileSignupBar } from "@/components/site/MobileSignupBar";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -19,13 +18,12 @@ export default function HomePage() {
     <div className="pb-[73px] md:pb-0">
       <AnnouncementBar />
       <SiteHeader />
-      <main>
+      <main id="main">
         <Hero />
         <WhyStudentsStruggle />
         <ClassExperience />
         <HowToAttend />
         <Teachers />
-        <WhyUs />
         <Parents />
         <Pricing />
         <Faq />

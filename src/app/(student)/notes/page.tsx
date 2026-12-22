@@ -11,10 +11,10 @@ import { Icon, icons } from "@/components/ui/Icon";
 import type { NoteDoc } from "@/lib/db/collections";
 import { getStudent } from "@/lib/student/context";
 import { getNotes } from "@/lib/student/data";
-import { SUBJECTS, type SubjectId } from "@/lib/subjects";
+import { SUBJECTS, SUBJECT_IDS, type SubjectId } from "@/lib/subjects";
 import { DAY_MS, relativeDay } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Notes – LessonLive" };
+export const metadata: Metadata = { title: "Notes – LiveLesson" };
 
 export default function NotesPage({ searchParams }: PageProps<"/notes">) {
   return (
@@ -42,14 +42,15 @@ async function Notes({ searchParams }: Pick<PageProps<"/notes">, "searchParams">
   }
   const { q } = await searchParams;
   const search = typeof q === "string" ? q.trim().slice(0, 80) : "";
-  const all = await getNotes(subscription.subjects, { search: search || undefined });
+  const all = await getNotes({ search: search || undefined });
 
   const bySubject = new Map<SubjectId, NoteDoc[]>();
   for (const note of all) {
     if (!bySubject.has(note.subject)) bySubject.set(note.subject, []);
     bySubject.get(note.subject)!.push(note);
   }
-  const subjects = search ? [...bySubject.keys()] : subscription.subjects;
+  // Every subject is included: list the ones that have notes, in catalogue order.
+  const subjects = SUBJECT_IDS.filter((s) => bySubject.has(s));
 
   return (
     <PageBody narrow>
@@ -64,7 +65,7 @@ async function Notes({ searchParams }: Pick<PageProps<"/notes">, "searchParams">
           type="search"
           defaultValue={search}
           placeholder="Search notes and topics"
-          className="min-h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-white pr-4 pl-12 text-[15px] focus:border-ink focus:outline-none"
+          className="min-h-12 w-full rounded-xl border-[1.5px] border-field bg-white pr-4 pl-12 placeholder:text-placeholder text-[15px] focus:border-ink focus:outline-none"
         />
       </form>
 

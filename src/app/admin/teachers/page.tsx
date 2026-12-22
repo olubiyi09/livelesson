@@ -7,7 +7,7 @@ import { getExamSubjects, listTeachers } from "@/lib/admin/data";
 import { EXAMS } from "@/lib/exams";
 import { SUBJECTS } from "@/lib/subjects";
 
-export const metadata: Metadata = { title: "Teachers – LessonLive admin" };
+export const metadata: Metadata = { title: "Teachers – LiveLesson admin" };
 
 export default function TeachersPage() {
   return (

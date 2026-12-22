@@ -18,11 +18,11 @@ const slides = [
   {
     tag: "CatchUp Edu",
     title: "Practise past questions between classes",
-    body: "Every package includes access to CatchUp Edu.",
+    body: "Your subscription includes access to CatchUp Edu.",
   },
 ];
 
-/** The dark welcome banner for students without a package. */
+/** The dark welcome banner for students without a subscription. */
 export function IntroCarousel() {
   const [index, setIndex] = useState(0);
   const slide = slides[index];
@@ -52,8 +52,8 @@ export function IntroCarousel() {
           <span key={s.tag} className={`h-2 w-7 rounded-full ${i === index ? "bg-sun-soft" : "bg-white/80"}`} />
         ))}
       </div>
-      <a href="#packages" className={buttonClasses({ variant: "sun", className: "mt-5" })}>
-        See packages
+      <a href="#subscribe" className={buttonClasses({ variant: "sun", className: "mt-5" })}>
+        Subscribe
       </a>
     </section>
   );

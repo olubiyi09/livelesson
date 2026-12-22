@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { FormSkeleton } from "@/components/auth/AuthParts";
 import { IntroCarousel } from "@/components/student/IntroCarousel";
 import { NextClassCard } from "@/components/student/NextClassCard";
-import { PackageCard } from "@/components/student/PackageCard";
+import { PlanCard } from "@/components/student/PlanCard";
 import { ExamChips, ListRow, NoteRow, Panel } from "@/components/student/parts";
 import { GreetingHeader, PageBody } from "@/components/student/StudentHeader";
 import { SubjectIcon } from "@/components/student/SubjectIcon";
@@ -13,11 +13,14 @@ import { Chip } from "@/components/ui/Chip";
 import { Icon, icons } from "@/components/ui/Icon";
 import type { SubscriptionDoc } from "@/lib/db/collections";
 import { getStudent } from "@/lib/student/context";
-import { countNotesBySubject, getAnnouncementsFor, getNotes, getUpcomingClasses, listPackages, termUsedPercent } from "@/lib/student/data";
-import { SUBJECTS } from "@/lib/subjects";
+import { allOfferedSubjects } from "@/lib/exam-subjects";
+import { EXAMS } from "@/lib/exams";
+import { getPlan } from "@/lib/plan";
+import { countNotesBySubject, getAnnouncementsFor, getNotes, getUpcomingClasses, termUsedPercent } from "@/lib/student/data";
+import { SUBJECTS, SUBJECT_IDS } from "@/lib/subjects";
 import { DAY_MS, formatDate, formatTime, relativeDay, startOfDay } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Home – LessonLive" };
+export const metadata: Metadata = { title: "Home – LiveLesson" };
 
 export default function DashboardPage() {
   return (
@@ -64,29 +67,21 @@ function ConsentBanner() {
 
 async function NoPackage() {
   const { consentGiven } = await getStudent();
-  const packages = await listPackages();
+  const [plan, subjects] = await Promise.all([getPlan(), allOfferedSubjects()]);
   return (
     <>
       <IntroCarousel />
       {!consentGiven && <ConsentBanner />}
-      <section id="packages" className="flex scroll-mt-4 flex-col gap-3">
+      <section id="subscribe" aria-labelledby="subscribe-title" className="flex scroll-mt-4 flex-col gap-3">
         <div>
-          <h2 className="text-[24px]">Choose a package</h2>
+          <h2 id="subscribe-title" className="text-[24px]">
+            Subscribe to LiveLesson
+          </h2>
           <p className="text-[13.5px] text-muted">
-            Each package lists the exams and subjects you get live classes for. Pay once for the term.
+            One package covers every exam and every subject. Pay once for the term.
           </p>
         </div>
-        {packages.length ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {packages.map((pkg) => (
-              <PackageCard key={pkg._id} pkg={pkg} canPay={consentGiven} />
-            ))}
-          </div>
-        ) : (
-          <p className="rounded-2xl border border-line bg-white p-4 text-muted">
-            Packages are on their way. Check back soon, or message us on WhatsApp.
-          </p>
-        )}
+        <PlanCard plan={plan} subjects={subjects} canPay={consentGiven} className="max-w-[640px]" />
       </section>
       <div className="flex flex-col gap-1 rounded-2xl border border-line bg-white p-4">
         <b className="text-[14px]">How it works</b>
@@ -101,10 +96,12 @@ async function NoPackage() {
 async function WithPackage({ sub }: { sub: SubscriptionDoc }) {
   const { now } = await getStudent();
   const [upcoming, latestNotes, counts] = await Promise.all([
-    getUpcomingClasses(sub, now, 4),
-    getNotes(sub.subjects, { limit: 3 }),
-    countNotesBySubject(sub.subjects),
+    getUpcomingClasses(now, 4),
+    getNotes({ limit: 3 }),
+    countNotesBySubject(),
   ]);
+  // Every subject is included; list the ones that already have notes.
+  const noteSubjects = SUBJECT_IDS.filter((s) => counts[s]);
   const [next, ...rest] = upcoming;
   const endOfTomorrow = startOfDay(new Date(now.getTime() + 2 * DAY_MS));
   const later = rest.filter((cls) => cls.startsAt < endOfTomorrow);
@@ -113,11 +110,11 @@ async function WithPackage({ sub }: { sub: SubscriptionDoc }) {
   return (
     <>
       {next ? (
-        <NextClassCard cls={next} now={now} exams={sub.exams} />
+        <NextClassCard cls={next} now={now} />
       ) : (
         <section className="rounded-3xl bg-forest p-6 text-white">
           <h2 className="text-[22px]">No classes scheduled yet</h2>
-          <p className="text-forest-text">Your teachers are setting up the timetable. Classes for your package will show here.</p>
+          <p className="text-forest-text">Your teachers are setting up the timetable. Your classes will show here.</p>
         </section>
       )}
 
@@ -131,8 +128,14 @@ async function WithPackage({ sub }: { sub: SubscriptionDoc }) {
                   href={`/classes/${cls._id}`}
                   icon={<SubjectIcon subject={cls.subject} />}
                   title={SUBJECTS[cls.subject].name}
-                  detail={`${cls.teacherName} · ${relativeDay(cls.startsAt, now)} ${formatTime(cls.startsAt)}`}
-                  end={<ExamChips exams={cls.exams.filter((e) => sub.exams.includes(e)).slice(0, 1)} />}
+                  // Time first: on a narrow phone the end of the line is cut off.
+                  detail={`${relativeDay(cls.startsAt, now)} ${formatTime(cls.startsAt)} · ${cls.teacherName}`}
+                  // Exam chips only where there is room; the class page shows them too.
+                  end={
+                    <span className="hidden flex-none sm:flex">
+                      <ExamChips exams={cls.exams.slice(0, 2)} />
+                    </span>
+                  }
                 />
               ))
             ) : (
@@ -151,17 +154,14 @@ async function WithPackage({ sub }: { sub: SubscriptionDoc }) {
         <div className="contents lg:flex lg:flex-col lg:gap-4">
           <section className="order-2 flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 lg:order-none">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[17px]">My package</h2>
+              <h2 className="text-[17px]">My subscription</h2>
               <Chip>Active</Chip>
             </div>
-            <b>{sub.packageName}</b>
-            <ul aria-label="Subjects" className="flex flex-wrap gap-2">
-              {sub.subjects.map((s) => (
-                <li key={s}>
-                  <Chip tone="stone">{SUBJECTS[s].short}</Chip>
-                </li>
-              ))}
-            </ul>
+            <b>{sub.packageName} package</b>
+            <div aria-label="Included" className="flex flex-wrap gap-1.5">
+              <ExamChips exams={[...EXAMS]} />
+              <Chip tone="stone">All subjects</Chip>
+            </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#e9e5d8]" role="progressbar" aria-label="Term used" aria-valuenow={used} aria-valuemin={0} aria-valuemax={100}>
               <i className="block h-full rounded-full bg-brand" style={{ width: `${used}%` }} />
             </div>
@@ -172,13 +172,14 @@ async function WithPackage({ sub }: { sub: SubscriptionDoc }) {
 
           <section className="order-3 flex flex-col gap-3 lg:order-none lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[17px]">My subjects</h2>
+              <h2 className="text-[17px]">Notes by subject</h2>
               <Link href="/notes" className="text-[13px] font-semibold text-brand underline">
                 All notes
               </Link>
             </div>
+            {!noteSubjects.length && <p className="text-[13px] text-muted">Notes appear here, by subject, after your first class.</p>}
             <ul className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-0">
-              {sub.subjects.map((s) => (
+              {noteSubjects.map((s) => (
                 <li key={s}>
                   <Link
                     href={`/notes#${s}`}
@@ -199,7 +200,7 @@ async function WithPackage({ sub }: { sub: SubscriptionDoc }) {
 
           <section className="order-5 flex flex-col gap-2 rounded-2xl border border-line bg-white p-4 lg:order-none">
             <h2 className="text-[17px]">Practise past questions</h2>
-            <p className="text-[13px] text-muted">Your package includes access to CatchUp Edu.</p>
+            <p className="text-[13px] text-muted">Your subscription includes access to CatchUp Edu.</p>
             <ButtonLink href="/catchup" variant="secondary" className="mt-1 w-full">
               Open CatchUp Edu
             </ButtonLink>

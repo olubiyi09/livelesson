@@ -1,8 +1,9 @@
 import "server-only";
 import { ObjectId } from "mongodb";
-import { collections, type ClassDoc, type ExamSubjectsDoc, type SubscriptionDoc } from "@/lib/db/collections";
+import { overlaps } from "@/lib/classes";
+import { collections, type ClassDoc, type SubscriptionDoc } from "@/lib/db/collections";
 import { getDb } from "@/lib/db/mongo";
-import { EXAMS, type ExamCode } from "@/lib/exams";
+import type { ExamCode } from "@/lib/exams";
 import type { SubjectId } from "@/lib/subjects";
 import { DAY_MS } from "@/lib/time";
 
@@ -65,7 +66,7 @@ export type StudentRow = {
   joinedAt: Date;
 };
 
-/** Students, newest first, with their package status. */
+/** Students, newest first, with their subscription status. */
 export async function listStudents({ search, now, limit = 100 }: { search?: string; now: Date; limit?: number }) {
   const { profiles, subscriptions } = await collections();
   const filter: Record<string, unknown> = { role: { $nin: ["teacher", "admin"] } };
@@ -118,57 +119,14 @@ export async function listStudents({ search, now, limit = 100 }: { search?: stri
 
 /* ---------------- Subjects ---------------- */
 
-export const DEFAULT_EXAM_SUBJECTS: Record<ExamCode, { subjects: SubjectId[]; required: SubjectId[] }> = {
-  JAMB: {
-    subjects: ["english", "maths", "physics", "chemistry", "biology", "economics", "government", "literature", "geography"],
-    required: ["english"],
-  },
-  WAEC: {
-    subjects: ["english", "maths", "civic", "physics", "chemistry", "biology", "economics", "government", "literature", "geography", "further_maths", "agric"],
-    required: ["english", "maths", "civic"],
-  },
-  NECO: {
-    subjects: ["english", "maths", "civic", "physics", "chemistry", "biology", "economics", "government", "literature", "geography", "further_maths", "agric"],
-    required: ["english", "maths", "civic"],
-  },
-  GCE: {
-    subjects: ["english", "maths", "physics", "chemistry", "biology", "economics", "government", "literature", "geography", "agric"],
-    required: ["english", "maths"],
-  },
-};
+export { DEFAULT_EXAM_SUBJECTS, getExamSubjects, type ExamSubjects } from "@/lib/exam-subjects";
 
-export type ExamSubjects = Record<ExamCode, { subjects: SubjectId[]; required: SubjectId[] }>;
+/* ---------------- Subscription ---------------- */
 
-/** Each exam's subjects: what the admin saved, or the defaults. */
-export async function getExamSubjects(): Promise<ExamSubjects> {
-  const { examSubjects } = await collections();
-  const saved = new Map((await examSubjects.find().toArray()).map((d: ExamSubjectsDoc) => [d._id, d]));
-  return Object.fromEntries(
-    EXAMS.map((exam) => {
-      const doc = saved.get(exam);
-      return [exam, doc ? { subjects: doc.subjects, required: doc.required } : DEFAULT_EXAM_SUBJECTS[exam]];
-    }),
-  ) as ExamSubjects;
-}
-
-/* ---------------- Packages ---------------- */
-
-export async function listAllPackages() {
-  const { packages } = await collections();
-  return packages.find().sort({ active: -1, sort: 1, createdAt: 1 }).toArray();
-}
-
-/** Students with an active paid subscription, per package. */
-export async function subscriberCounts(now: Date) {
+/** Students with an active paid All-in-One subscription right now. */
+export async function countActiveSubscribers(now: Date) {
   const { subscriptions } = await collections();
-  const rows = await subscriptions
-    .aggregate<{ _id: string; n: number }>([
-      { $match: { status: "paid", startsAt: { $lte: now }, expiresAt: { $gt: now } } },
-      { $group: { _id: "$packageId", users: { $addToSet: "$userId" } } },
-      { $project: { n: { $size: "$users" } } },
-    ])
-    .toArray();
-  return new Map(rows.map((r) => [r._id, r.n]));
+  return (await subscriptions.distinct("userId", { status: "paid", startsAt: { $lte: now }, expiresAt: { $gt: now } })).length;
 }
 
 /* ---------------- Payments ---------------- */
@@ -255,24 +213,26 @@ export async function paymentStats(now: Date) {
 /* ---------------- Overview ---------------- */
 
 export async function overviewStats(now: Date, days: number) {
-  const { subscriptions, classes } = await collections();
+  const { subscriptions, classes, joins } = await collections();
   const from = new Date(now.getTime() - days * DAY_MS);
   const before = new Date(from.getTime() - days * DAY_MS);
   const studentFilter = { role: { $nin: ["teacher", "admin"] } };
   const weekStart = startOfWeek(now);
-  const weekEnd = new Date(weekStart.getTime() + 7 * DAY_MS);
 
   const [signups, prevSignups, revenue, active, weekClasses, subjectRows] = await Promise.all([
     users().countDocuments({ ...studentFilter, createdAt: { $gte: from } }),
     users().countDocuments({ ...studentFilter, createdAt: { $gte: before, $lt: from } }),
     subscriptions.aggregate<{ total: number }>([{ $match: { status: "paid", paidAt: { $gte: from } } }, { $group: { _id: null, total: { $sum: "$amount" } } }]).toArray(),
     subscriptions.distinct("userId", { status: "paid", startsAt: { $lte: now }, expiresAt: { $gt: now } }),
-    classes.find({ startsAt: { $gte: weekStart, $lt: weekEnd }, published: { $ne: false } }, { projection: { link: 1 } }).toArray(),
-    subscriptions
+    // Every published weekly class meets once a week.
+    classes.find({ weekday: { $gte: 1 }, published: { $ne: false } }, { projection: { link: 1 } }).toArray(),
+    // Every subscriber has every subject, so popularity is who actually joins classes.
+    joins
       .aggregate<{ _id: SubjectId; n: number }>([
-        { $match: { status: "paid", startsAt: { $lte: now }, expiresAt: { $gt: now } } },
-        { $unwind: "$subjects" },
-        { $group: { _id: "$subjects", users: { $addToSet: "$userId" } } },
+        { $match: { joinedAt: { $gte: from } } },
+        { $lookup: { from: "classes", localField: "classId", foreignField: "_id", as: "cls", pipeline: [{ $project: { subject: 1 } }] } },
+        { $unwind: "$cls" },
+        { $group: { _id: "$cls.subject", users: { $addToSet: "$userId" } } },
         { $project: { n: { $size: "$users" } } },
         { $sort: { n: -1 } },
         { $limit: 5 },
@@ -315,11 +275,13 @@ export function startOfWeek(date: Date) {
   return new Date(midnight.getTime() - ((weekday + 6) % 7) * DAY_MS);
 }
 
-export async function getWeekClasses(weekStart: Date, exam?: ExamCode) {
+/** The weekly timetable: every weekly class, Monday first, earliest first. */
+export async function getWeeklyClasses(exam?: ExamCode) {
   const { classes } = await collections();
-  const filter: Record<string, unknown> = { startsAt: { $gte: weekStart, $lt: new Date(weekStart.getTime() + 7 * DAY_MS) } };
+  // `weekday` skips records from before classes were weekly.
+  const filter: Record<string, unknown> = { weekday: { $gte: 1 } };
   if (exam) filter.exams = exam;
-  return classes.find(filter).sort({ startsAt: 1 }).toArray();
+  return classes.find(filter).sort({ weekday: 1, startMinute: 1 }).toArray();
 }
 
 export async function getAdminClass(id: string) {
@@ -329,8 +291,8 @@ export async function getAdminClass(id: string) {
 }
 
 /**
- * Pairs of classes that overlap in time and share a teacher or an exam (so a
- * student of that exam could not attend both). Returns the ids involved.
+ * Pairs of weekly classes on the same day at overlapping times that share a
+ * teacher or an exam (so a student of that exam could not attend both).
  */
 export function findClashes(list: ClassDoc[]) {
   const clashes = new Map<string, ClassDoc[]>();
@@ -338,8 +300,7 @@ export function findClashes(list: ClassDoc[]) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i];
       const b = list[j];
-      if (b.startsAt >= a.endsAt) continue;
-      if (a.startsAt >= b.endsAt) continue;
+      if (!overlaps(a, b)) continue;
       const sameTeacher = (a.teacherId && a.teacherId === b.teacherId) || a.teacherName === b.teacherName;
       const sharedExam = a.exams.some((e) => b.exams.includes(e));
       if (!sameTeacher && !sharedExam) continue;
@@ -362,30 +323,26 @@ export async function listAnnouncements() {
   return announcements.find().sort({ status: 1, sentAt: -1, createdAt: -1 }).limit(30).toArray();
 }
 
-/**
- * Email recipients for each choice, so the form can show "N people will
- * receive this" as the admin changes it. Students are counted per exam of
- * their active package.
- */
+/** Email recipients for each choice, so the form can show "N people will receive this". */
 export async function recipientCounts(now: Date) {
-  const { subscriptions } = await collections();
-  const [allStudents, teachers, byExam] = await Promise.all([
+  const [allStudents, subscribers, teachers] = await Promise.all([
     users().countDocuments({ role: { $nin: ["teacher", "admin"] } }),
+    countActiveSubscribers(now),
     users().countDocuments({ role: "teacher" }),
-    Promise.all(
-      EXAMS.map(async (exam) => [exam, (await subscriptions.distinct("userId", { status: "paid", startsAt: { $lte: now }, expiresAt: { $gt: now }, exams: exam })).length] as const),
-    ),
   ]);
-  return { allStudents, teachers, studentsByExam: Object.fromEntries(byExam) as Record<ExamCode, number> };
+  return { allStudents, subscribers, teachers };
 }
 
-/** Email addresses for an announcement. Parents have phone numbers only (SMS later). */
-export async function announcementEmails(audience: string[], exam: ExamCode | undefined, now: Date) {
+/**
+ * Email addresses for an announcement. Parents have phone numbers only (SMS
+ * later). `subscribersOnly` limits students to those with an active subscription.
+ */
+export async function announcementEmails(audience: string[], subscribersOnly: boolean, now: Date) {
   const { subscriptions } = await collections();
   const emails = new Set<string>();
   if (audience.includes("students")) {
-    if (exam) {
-      const ids = await subscriptions.distinct("userId", { status: "paid", startsAt: { $lte: now }, expiresAt: { $gt: now }, exams: exam });
+    if (subscribersOnly) {
+      const ids = await subscriptions.distinct("userId", { status: "paid", startsAt: { $lte: now }, expiresAt: { $gt: now } });
       const rows = await users().find({ _id: { $in: ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) } }, { projection: { email: 1 } }).toArray();
       rows.forEach((u) => emails.add(u.email));
     } else {

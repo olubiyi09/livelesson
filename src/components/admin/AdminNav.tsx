@@ -24,7 +24,7 @@ const groups = [
   {
     label: "Money",
     items: [
-      { href: "/admin/packages", label: "Packages", icon: icons.card },
+      { href: "/admin/subscription", label: "Subscription", icon: icons.card },
       { href: "/admin/payments", label: "Payments", icon: icons.check },
     ],
   },

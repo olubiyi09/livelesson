@@ -42,6 +42,7 @@ export const icons = {
   file: "M7 3h7l5 5v13H7zM14 3v5h5",
   image: "M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  upload: "M12 20V9M7 14l5-5 5 5M5 4h14",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
   chevronDown: "M6 9l6 6 6-6",
   chevronRight: "M9 6l6 6-6 6",

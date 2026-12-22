@@ -4,7 +4,7 @@ import { AuthHeading, BackLink } from "@/components/auth/AuthParts";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
-export const metadata: Metadata = { title: "Can't log in? – LessonLive" };
+export const metadata: Metadata = { title: "Can't log in? – LiveLesson" };
 
 const tips = [
   {

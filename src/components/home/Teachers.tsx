@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
-import { TEACHERS, type Teacher } from "@/lib/teachers";
+import { publicTeachers, type Teacher } from "@/lib/teachers";
 
 export function TeacherCard({ teacher: t, approved }: { teacher: Teacher; approved?: boolean }) {
   return (
@@ -24,6 +24,9 @@ export function TeacherCard({ teacher: t, approved }: { teacher: Teacher; approv
 }
 
 export function Teachers() {
+  const featured = publicTeachers().filter((t) => t.featured);
+  // No real teacher profiles yet: leave the section out rather than show samples.
+  if (!featured.length) return null;
   return (
     <section
       id="teachers"
@@ -42,7 +45,7 @@ export function Teachers() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {TEACHERS.filter((t) => t.featured).map((t) => (
+        {featured.map((t) => (
           <TeacherCard key={t.name} teacher={t} />
         ))}
       </div>

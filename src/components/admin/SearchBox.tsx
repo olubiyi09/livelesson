@@ -17,7 +17,7 @@ export function SearchBox({ action, value, placeholder, hidden }: { action: stri
         type="search"
         defaultValue={value}
         placeholder={placeholder}
-        className="min-h-11 w-full rounded-xl border-[1.5px] border-line-strong bg-white pr-3 pl-10 text-[14px] focus:border-ink focus:outline-none"
+        className="min-h-11 w-full rounded-xl border-[1.5px] border-field bg-white pr-3 pl-10 placeholder:text-placeholder text-[14px] focus:border-ink focus:outline-none"
       />
     </form>
   );

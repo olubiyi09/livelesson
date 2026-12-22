@@ -13,7 +13,7 @@ import { getConsentView } from "@/lib/auth/users";
 import { ConsentForm } from "./ConsentForm";
 
 export const metadata: Metadata = {
-  title: "Parent or guardian consent – LessonLive",
+  title: "Parent or guardian consent – LiveLesson",
   // Personal links: keep them out of search engines.
   robots: { index: false, follow: false },
 };
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 /** The page a parent opens from the text message. */
 export default function ConsentPage({ params }: PageProps<"/consent/[token]">) {
   return (
-    <main className="flex min-h-screen justify-center px-4 pt-6 pb-10 sm:items-center sm:py-12">
+    <main id="main" className="flex min-h-screen justify-center px-4 pt-6 pb-10 sm:items-center sm:py-12">
       <div className="flex w-full max-w-[420px] flex-col gap-5">
         <Logo />
         <Suspense fallback={<FormSkeleton rows={4} />}>
@@ -34,7 +34,7 @@ export default function ConsentPage({ params }: PageProps<"/consent/[token]">) {
 
 const kept = [
   "Name, class, state and phone number",
-  "Class attendance and practice scores",
+  "Which classes they join",
   "Payments you make for the subscription",
 ];
 
@@ -70,7 +70,7 @@ async function ConsentEntry({ params }: Pick<PageProps<"/consent/[token]">, "par
           from your own phone.
         </p>
         <ButtonLink href="/" className="min-h-14 w-full text-base">
-          Learn about LessonLive
+          Learn about LiveLesson
         </ButtonLink>
       </>
     );
@@ -82,7 +82,7 @@ async function ConsentEntry({ params }: Pick<PageProps<"/consent/[token]">, "par
         <Chip tone="yellow">Parent or guardian consent</Chip>
         <h1 className="text-[28px]">{view.studentFirstName} wants to join</h1>
         <p className="text-muted">
-          {view.studentName}, {view.classLevel}, wants to join LessonLive live
+          {view.studentName}, {view.classLevel}, wants to join LiveLesson live
           classes for their exams. Nigerian law asks for your consent before we
           process a child&apos;s data.
         </p>

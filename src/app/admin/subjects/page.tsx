@@ -10,12 +10,12 @@ import { getExamSubjects } from "@/lib/admin/data";
 import { EXAMS, EXAM_NAMES, isExamCode } from "@/lib/exams";
 import { SUBJECTS, SUBJECT_IDS } from "@/lib/subjects";
 
-export const metadata: Metadata = { title: "Subjects – LessonLive admin" };
+export const metadata: Metadata = { title: "Subjects – LiveLesson admin" };
 
 export default function SubjectsPage({ searchParams }: PageProps<"/admin/subjects">) {
   return (
     <>
-      <AdminHeader title="Subjects" intro="The subjects you can put into a package, for each exam." />
+      <AdminHeader title="Subjects" intro="The subjects each exam offers. The All-in-One package includes all of them." />
       <Suspense fallback={<Skeleton />}>
         <Subjects searchParams={searchParams} />
       </Suspense>
@@ -81,7 +81,7 @@ async function Subjects({ searchParams }: Pick<PageProps<"/admin/subjects">, "se
           </ul>
           {!current.subjects.length && <p className="pt-3 text-[13px] text-muted">No subjects yet. Add one above.</p>}
           <p className="mt-3 text-[12.5px] text-muted">
-            Removing a subject only stops it being offered in new packages. Packages and classes that already use it are not changed.
+            Removing a subject only stops it being offered from now on. Classes and notes that already use it are not changed.
           </p>
         </Card>
       </div>

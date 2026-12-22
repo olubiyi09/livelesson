@@ -1,22 +1,14 @@
 import "server-only";
 import { ObjectId } from "mongodb";
-import { collections, type ClassDoc, type NoteDoc, type PackageDoc, type SubscriptionDoc } from "@/lib/db/collections";
+import { currentOrNextSession, sessionsBetween } from "@/lib/classes";
+import { collections, type ClassSession, type NoteDoc, type SubscriptionDoc } from "@/lib/db/collections";
+import type { ExamCode } from "@/lib/exams";
 import type { SubjectId } from "@/lib/subjects";
-import { DAY_MS, JOIN_OPENS_BEFORE_MS, startOfDay } from "@/lib/time";
+import { DAY_MS, JOIN_OPENS_BEFORE_MS } from "@/lib/time";
 
-/* ---------------- Packages and subscriptions ---------------- */
+/* ---------------- Subscriptions ---------------- */
 
-export async function listPackages(): Promise<PackageDoc[]> {
-  const { packages } = await collections();
-  return packages.find({ active: true }).sort({ sort: 1, name: 1 }).toArray();
-}
-
-export async function getPackage(id: string): Promise<PackageDoc | null> {
-  const { packages } = await collections();
-  return packages.findOne({ _id: id, active: true });
-}
-
-/** The package the student can use right now, if any. */
+/** The All-in-One subscription the student can use right now, if any. */
 export async function getActiveSubscription(userId: string, now = new Date()): Promise<SubscriptionDoc | null> {
   const { subscriptions } = await collections();
   return subscriptions.findOne(
@@ -52,46 +44,40 @@ export function termUsedPercent(sub: SubscriptionDoc, now = new Date()) {
 
 /* ---------------- Classes ---------------- */
 
-/** Classes a subscription covers: its subjects, for one of its exams. */
-function classFilter(sub: Pick<SubscriptionDoc, "subjects" | "exams">) {
-  return { subject: { $in: sub.subjects }, exams: { $in: sub.exams }, published: { $ne: false } };
-}
+/*
+ * An active All-in-One subscription covers every published class, for every
+ * exam and subject. Pages check getActiveSubscription first; these functions
+ * only hide drafts.
+ */
+// Published weekly classes. `weekday` skips records from before classes were weekly.
+const published = { published: { $ne: false }, weekday: { $gte: 1 } } as const;
 
-/** Classes from the start of today for `days` days, earliest first. Includes classes still running. */
-export async function getTimetable(
-  sub: Pick<SubscriptionDoc, "subjects" | "exams">,
-  { now = new Date(), days = 14, subject }: { now?: Date; days?: number; subject?: SubjectId } = {},
-): Promise<ClassDoc[]> {
-  const { classes } = await collections();
-  const from = startOfDay(now);
-  const to = new Date(from.getTime() + days * DAY_MS);
-  const filter = classFilter(sub);
-  if (subject) filter.subject = { $in: sub.subjects.includes(subject) ? [subject] : [] };
-  return classes.find({ ...filter, startsAt: { $gte: from, $lt: to } }).sort({ startsAt: 1 }).toArray();
-}
-
-/** Classes that have not ended yet, earliest first. */
-export async function getUpcomingClasses(
-  sub: Pick<SubscriptionDoc, "subjects" | "exams">,
+/** Meetings from the start of today for `days` days, earliest first. Includes ones still running. */
+export async function getTimetable({
   now = new Date(),
-  limit = 6,
-): Promise<ClassDoc[]> {
+  days = 14,
+  exam,
+}: { now?: Date; days?: number; exam?: ExamCode } = {}): Promise<ClassSession[]> {
   const { classes } = await collections();
-  return classes
-    .find({ ...classFilter(sub), endsAt: { $gt: now } })
-    .sort({ startsAt: 1 })
-    .limit(limit)
-    .toArray();
+  const weekly = await classes.find({ ...published, ...(exam ? { exams: exam } : {}) }).toArray();
+  return sessionsBetween(weekly, now, days);
 }
 
-export async function getClass(id: string): Promise<ClassDoc | null> {
+/** Meetings that have not ended yet, earliest first. */
+export async function getUpcomingClasses(now = new Date(), limit = 6): Promise<ClassSession[]> {
+  const { classes } = await collections();
+  const weekly = await classes.find(published).toArray();
+  return sessionsBetween(weekly, now, 8)
+    .filter((s) => s.endsAt > now)
+    .slice(0, limit);
+}
+
+/** A weekly class's meeting today (if not over yet) or its next one. */
+export async function getClass(id: string, now = new Date()): Promise<ClassSession | null> {
   if (!ObjectId.isValid(id)) return null;
   const { classes } = await collections();
-  return classes.findOne({ _id: new ObjectId(id), published: { $ne: false } });
-}
-
-export function coversClass(sub: Pick<SubscriptionDoc, "subjects" | "exams">, cls: ClassDoc) {
-  return sub.subjects.includes(cls.subject) && cls.exams.some((e) => sub.exams.includes(e));
+  const cls = await classes.findOne({ _id: new ObjectId(id), ...published });
+  return cls ? currentOrNextSession(cls, now) : null;
 }
 
 /**
@@ -100,23 +86,28 @@ export function coversClass(sub: Pick<SubscriptionDoc, "subjects" | "exams">, cl
  */
 export type JoinState = "open" | "waiting_for_link" | "not_yet" | "ended";
 
-export function joinState(cls: ClassDoc, now = new Date()): JoinState {
+export function joinState(cls: ClassSession, now = new Date()): JoinState {
   if (now >= cls.endsAt) return "ended";
   if (now.getTime() < cls.startsAt.getTime() - JOIN_OPENS_BEFORE_MS) return "not_yet";
   return cls.link ? "open" : "waiting_for_link";
 }
 
-/** Records a Join tap (attendance). */
-export async function recordJoin(userId: string, classId: ObjectId) {
+/** Records a Join tap (attendance) for one week's meeting. */
+export async function recordJoin(userId: string, session: ClassSession) {
   const { joins } = await collections();
-  await joins.insertOne({ _id: new ObjectId(), userId, classId, joinedAt: new Date() });
+  await joins.insertOne({ _id: new ObjectId(), userId, classId: session._id, sessionStartsAt: session.startsAt, joinedAt: new Date() });
+  // Joining a class turns on its reminder, unless the student turned it off before.
+  const { profiles } = await collections();
+  const classId = String(session._id);
+  await profiles.updateOne({ _id: userId, remindersOff: { $ne: classId } }, { $addToSet: { remindersOn: classId } });
 }
 
 /* ---------------- Notes ---------------- */
 
-export async function getNotes(subjects: SubjectId[], { search, limit = 200 }: { search?: string; limit?: number } = {}) {
+/** Class notes for every subject, newest first. */
+export async function getNotes({ search, limit = 200 }: { search?: string; limit?: number } = {}) {
   const { notes } = await collections();
-  const filter: Record<string, unknown> = { subject: { $in: subjects } };
+  const filter: Record<string, unknown> = {};
   if (search) {
     const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$or = [{ title: pattern }, { fileName: pattern }];
@@ -137,11 +128,10 @@ export async function getMaterialsFor(note: NoteDoc): Promise<NoteDoc[]> {
   return notes.find({ classId: note.classId, kind: "material" }).sort({ uploadedAt: 1 }).toArray();
 }
 
-export async function countNotesBySubject(subjects: SubjectId[]) {
+export async function countNotesBySubject() {
   const { notes } = await collections();
   const rows = await notes
     .aggregate<{ _id: SubjectId; notes: number; materials: number }>([
-      { $match: { subject: { $in: subjects } } },
       {
         $group: {
           _id: "$subject",
@@ -158,12 +148,18 @@ export async function countNotesBySubject(subjects: SubjectId[]) {
 
 /* ---------------- Reminders ---------------- */
 
+/** Turns one class's reminder email on or off. False if the class does not exist. */
 export async function setClassReminder(userId: string, classId: string, on: boolean) {
-  const { profiles } = await collections();
+  if (!ObjectId.isValid(classId)) return false;
+  const { profiles, classes } = await collections();
+  if (!(await classes.countDocuments({ _id: new ObjectId(classId), ...published }, { limit: 1 }))) return false;
   await profiles.updateOne(
     { _id: userId },
-    on ? { $pull: { remindersOff: classId } } : { $addToSet: { remindersOff: classId } },
+    on
+      ? { $addToSet: { remindersOn: classId }, $pull: { remindersOff: classId } }
+      : { $pull: { remindersOn: classId }, $addToSet: { remindersOff: classId } },
   );
+  return true;
 }
 
 export async function setEmailReminders(userId: string, on: boolean) {
@@ -173,14 +169,17 @@ export async function setEmailReminders(userId: string, on: boolean) {
 
 export async function getReminderSettings(userId: string) {
   const { profiles } = await collections();
-  const doc = await profiles.findOne({ _id: userId }, { projection: { emailReminders: 1, remindersOff: 1 } });
-  return { emailReminders: doc?.emailReminders ?? true, remindersOff: new Set(doc?.remindersOff ?? []) };
+  const doc = await profiles.findOne({ _id: userId }, { projection: { emailReminders: 1, remindersOn: 1 } });
+  return { emailReminders: doc?.emailReminders ?? true, remindersOn: new Set(doc?.remindersOn ?? []) };
 }
 
 /* ---------------- Announcements ---------------- */
 
-/** In-app announcements from the last 14 days for this student. */
-export async function getAnnouncementsFor(sub: Pick<SubscriptionDoc, "exams"> | null, now = new Date()) {
+/**
+ * In-app announcements from the last 14 days for this student. Ones for
+ * subscribers only (and older ones limited to an exam) need an active subscription.
+ */
+export async function getAnnouncementsFor(sub: SubscriptionDoc | null, now = new Date()) {
   const { announcements } = await collections();
   return announcements
     .find({
@@ -188,7 +187,7 @@ export async function getAnnouncementsFor(sub: Pick<SubscriptionDoc, "exams"> | 
       inApp: true,
       audience: "students",
       sentAt: { $gte: new Date(now.getTime() - 14 * DAY_MS) },
-      $or: [{ exam: { $exists: false } }, ...(sub ? [{ exam: { $in: sub.exams } }] : [])],
+      ...(sub ? {} : { subscribersOnly: { $ne: true }, exam: { $exists: false } }),
     })
     .sort({ sentAt: -1 })
     .limit(2)

@@ -1,13 +1,34 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { ObjectId } from "mongodb";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { collections } from "@/lib/db/collections";
 import { getDb, getMongoClient } from "@/lib/db/mongo";
 import { isProduction } from "./crypto";
-import { sendEmail } from "./notify";
-import { MIN_PASSWORD_LENGTH, userAdditionalFields } from "./roles";
+import { sendEmail } from "@/lib/email/send";
+import { signInCodeEmail } from "@/lib/email/templates";
+import { isStaffRole, MIN_PASSWORD_LENGTH, userAdditionalFields } from "./roles";
+
+/** Teacher and admin sessions end after this long; they then log in again. */
+export const STAFF_SESSION_MS = 12 * 60 * 60_000;
+
+/** The only way a teacher or admin may start a session: email and password. */
+const STAFF_SIGN_IN_PATH = "/sign-in/email";
+
+async function isStaffUser(userId: string) {
+  if (!ObjectId.isValid(userId)) return false;
+  const user = await getDb().collection("user").findOne({ _id: new ObjectId(userId) }, { projection: { role: 1 } });
+  return isStaffRole(user?.role);
+}
+
+/** The header rate limits read the visitor's IP from (see lib/request.ts). */
+function ipAddressHeaders() {
+  const custom = process.env.CLIENT_IP_HEADER?.trim().toLowerCase();
+  return custom ? [custom] : ["x-real-ip", "x-forwarded-for"];
+}
 
 /**
  * Better Auth, with users and sessions stored in MongoDB.
@@ -23,7 +44,7 @@ export function isGoogleConfigured() {
 
 function createAuth() {
   return betterAuth({
-    appName: "LessonLive",
+    appName: "LiveLesson",
     database: mongodbAdapter(getDb(), { client: getMongoClient() }),
 
     socialProviders: isGoogleConfigured()
@@ -55,9 +76,41 @@ function createAuth() {
     },
 
     session: {
-      expiresIn: 60 * 60 * 24 * 30, // 30 days
+      expiresIn: 60 * 60 * 24 * 30, // 30 days (students); staff get STAFF_SESSION_MS
       updateAge: 60 * 60 * 24, // refresh the expiry at most once a day
     },
+
+    databaseHooks: {
+      session: {
+        create: {
+          /**
+           * Teachers and admins may only sign in with their password: not with
+           * an email code and not with Google, so someone who gets into their
+           * inbox or Google account does not get the admin area. Their sessions
+           * last 12 hours (shorter than updateAge, so they are never extended).
+           */
+          async before(session, context) {
+            if (!(await isStaffUser(session.userId))) return;
+            if (context?.path !== STAFF_SIGN_IN_PATH) {
+              // The code makes Better Auth's Google callback redirect to the login
+              // page instead of showing raw JSON. It is deliberately the same code
+              // Better Auth uses for any failed session, so neither the page nor the
+              // URL reveals that this address belongs to a teacher or admin.
+              throw new APIError("FORBIDDEN", {
+                code: "unable_to_create_session",
+                message: "unable to create session",
+              });
+            }
+            return { data: { ...session, expiresAt: new Date(Date.now() + STAFF_SESSION_MS) } };
+          },
+        },
+      },
+    },
+
+    // Only the Google callback is reachable over HTTP (see app/api/auth/[...all]/route.ts);
+    // every other sign-in step goes through Server Actions, which have their own limits.
+    rateLimit: { enabled: true, storage: "database" },
+    advanced: { ipAddress: { ipAddressHeaders: ipAddressHeaders() } },
 
     plugins: [
       emailOTP({
@@ -70,11 +123,9 @@ function createAuth() {
             const { otpSends } = await collections();
             await otpSends.updateOne({ _id: email }, { $set: { devCode: otp } });
           }
-          await sendEmail(
-            email,
-            "Your LessonLive code",
-            `Your code is ${otp}. It expires in 10 minutes. Never share it with anyone.`,
-          );
+          const sent = await sendEmail({ to: email, ...signInCodeEmail({ code: otp, minutes: 10 }) });
+          // In production a code nobody received is an error, not a silent success.
+          if (!sent && isProduction) throw new Error("Sign-in code email not sent");
         },
       }),
       // Must stay last: lets server actions set the session cookie.

@@ -30,7 +30,7 @@ export function MobileSignupBar({ watch }: { watch?: string }) {
         visible ? "translate-y-0" : "translate-y-full"
       }`}
     >
-      <ButtonLink href="/signup" className="min-h-[52px]! w-full">
+      <ButtonLink href="/login" className="min-h-[52px]! w-full">
         Sign up
       </ButtonLink>
     </div>

@@ -64,7 +64,7 @@ export function OtpInput({
                   ? "border-brand ring-3 ring-brand-soft"
                   : invalid
                     ? "border-danger"
-                    : "border-line-strong"
+                    : "border-field"
               }`}
             >
               {value[i] ?? ""}

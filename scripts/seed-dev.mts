@@ -1,11 +1,13 @@
 /**
- * Fills the development database with sample packages, classes and notes so
- * the student pages have something to show.
+ * Fills the development database with the All-in-One package (if it is not
+ * set up yet), sample classes and notes, so the student pages have something
+ * to show.
  *
  *   npm run seed-dev
  *
- * Classes are placed around the current time (one starts in about 10 minutes),
- * so run it again whenever you want a fresh timetable. It only removes what it
+ * Classes are weekly ("every Monday at 5:00 pm"). One is placed on today's
+ * weekday about 10 minutes from now, so the Join button can be tried; run it
+ * again whenever you want that again. It only removes what it
  * added before (marked `sample: true`). Refuses to run with NODE_ENV=production.
  *
  * Uses MONGODB_URI from .env.local. If it is empty, it uses the local
@@ -57,17 +59,7 @@ const all = Object.keys(teachers) as SubjectId[];
 const topicsOf = (s: SubjectId) => topics[s]!;
 const teacherOf = (s: SubjectId) => teachers[s]!;
 
-const packages = [
-  { _id: "jamb-science", name: "JAMB Science", exams: ["JAMB"] as ExamCode[], subjects: science, price: 15000, sort: 1 },
-  { _id: "waec-all", name: "WAEC All subjects", exams: ["WAEC"] as ExamCode[], subjects: all, price: 20000, sort: 2 },
-  { _id: "jamb-waec-science", name: "JAMB + WAEC Science", exams: ["JAMB", "WAEC"] as ExamCode[], subjects: science, price: 30000, sort: 3 },
-];
 
-/** Midnight in Nigeria (UTC+1) at the start of today, plus `days`, at `hour`:`minute`. */
-function watTime(days: number, hour: number, minute = 0) {
-  const key = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
-  return new Date(new Date(`${key}T00:00:00+01:00`).getTime() + days * DAY + (hour * 60 + minute) * MIN);
-}
 
 const uri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27028/lessonlive?replicaSet=rs0";
 const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
@@ -76,38 +68,40 @@ try {
   const db = client.db(process.env.MONGODB_DB || undefined);
   const now = new Date();
 
-  // Packages: sample prices so the payment flow can be tried.
-  for (const pkg of packages) {
-    await db.collection("packages").updateOne(
-      { _id: pkg._id as never },
-      {
-        $set: { ...pkg, periodLabel: "one term", durationDays: 90, active: true, sample: true },
-        $setOnInsert: { createdAt: now },
-      },
-      { upsert: true },
-    );
-  }
+  // The one package (see src/lib/plan.ts). Old sample packages from before
+  // All-in-One are removed. A price the admin already set is kept.
+  await db.collection("packages").deleteMany({ _id: { $ne: "all-in-one" as never } });
+  await db.collection("packages").updateOne(
+    { _id: "all-in-one" as never },
+    {
+      $setOnInsert: { name: "All-in-One", price: 15000, periodLabel: "one term", durationDays: 90, active: true, createdAt: now },
+    },
+    { upsert: true },
+  );
 
-  // Classes: one starting in about 10 minutes, then 3 a day for a week.
+  // Weekly classes: 3 a day, Monday to Saturday, plus one on today's weekday
+  // starting in about 10 minutes (so the Join button can be tried).
   await db.collection("classes").deleteMany({ sample: true });
   const classes = [];
-  const slots = [
-    [17, 0],
-    [18, 30],
-    [19, 30],
-  ] as const;
-  let n = 0;
   const startSoon = new Date(Math.ceil((now.getTime() + 10 * MIN) / (5 * MIN)) * 5 * MIN);
-  classes.push(makeClass("physics", topicsOf("physics")[0], ["JAMB", "WAEC"], startSoon, true));
-  // A class from yesterday, so ended classes show too.
-  classes.push(makeClass("maths", topicsOf("maths")[3], ["JAMB"], watTime(-1, 17), true));
-  for (let day = 0; day < 8; day++) {
-    for (const [h, m] of slots) {
-      const start = watTime(day, h, m);
-      if (start.getTime() < startSoon.getTime() + 60 * MIN && start.getTime() > startSoon.getTime() - 60 * MIN) continue;
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(now);
+  const sunday0 = new Date(`${todayKey}T12:00:00Z`).getUTCDay();
+  const today = sunday0 === 0 ? 7 : sunday0;
+  const soonMinute = Math.round((startSoon.getTime() - new Date(`${todayKey}T00:00:00+01:00`).getTime()) / MIN);
+  if (soonMinute + 60 <= 24 * 60) classes.push(makeClass("physics", topicsOf("physics")[0], ["JAMB", "WAEC"], today, soonMinute, true));
+  const slots = [17 * 60, 18 * 60 + 30, 19 * 60 + 30];
+  let n = 0;
+  for (let weekday = 1; weekday <= 6; weekday++) {
+    for (const minute of slots) {
+      // Leave room around the "starts soon" class on today's weekday.
+      if (weekday === today && Math.abs(minute - soonMinute) < 60) continue;
       const subject = all[n % all.length];
-      const exams: ExamCode[] = science.includes(subject) ? (n % 2 ? ["JAMB"] : ["JAMB", "WAEC"]) : ["WAEC"];
-      classes.push(makeClass(subject, topicsOf(subject)[(day + n) % 4], exams, start, day === 0));
+      const exams: ExamCode[] = science.includes(subject)
+        ? ([["JAMB"], ["JAMB", "WAEC"], ["NECO"], ["WAEC", "GCE"]] as ExamCode[][])[n % 4]
+        : n % 2
+          ? ["WAEC", "NECO"]
+          : ["GCE"];
+      classes.push(makeClass(subject, topicsOf(subject)[n % 4], exams, weekday, minute, n % 3 !== 2));
       n++;
     }
   }
@@ -145,8 +139,10 @@ try {
   }
   await db.collection("notes").insertMany(notes);
 
-  console.log(`Added ${packages.length} packages, ${classes.length} classes and ${notes.length} notes.`);
-  console.log(`The first class starts at ${startSoon.toLocaleTimeString("en-GB", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit", hour12: true })} (Nigeria time).`);
+  console.log(`Set up the All-in-One package, and added ${classes.length} classes and ${notes.length} notes.`);
+  if (soonMinute + 60 <= 24 * 60) {
+    console.log(`A class starts today at ${startSoon.toLocaleTimeString("en-GB", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit", hour12: true })} (Nigeria time), and every week at that time.`);
+  }
 } catch (error) {
   console.error((error as Error).message);
   if (!process.env.MONGODB_URI) console.error("MONGODB_URI is empty, so this needs `npm run dev` to be running.");
@@ -155,15 +151,16 @@ try {
   await client.close();
 }
 
-function makeClass(subject: SubjectId, topic: string, exams: ExamCode[], startsAt: Date, withLink: boolean) {
+function makeClass(subject: SubjectId, topic: string, exams: ExamCode[], weekday: number, startMinute: number, withLink: boolean) {
   return {
     _id: new ObjectId(),
     subject,
     topic,
     exams,
     teacherName: teacherOf(subject),
-    startsAt,
-    endsAt: new Date(startsAt.getTime() + 60 * MIN),
+    weekday,
+    startMinute,
+    durationMinutes: 60,
     ...(withLink ? { link: SAMPLE_LINK } : {}),
     createdAt: new Date(),
     sample: true,

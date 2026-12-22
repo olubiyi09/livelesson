@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { WHATSAPP_SUPPORT_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "About – LessonLive",
+  title: "About – LiveLesson",
   description: "Live exam classes for JAMB, WAEC, NECO and GCE that fit a Nigerian student's phone and pocket.",
 };
 
@@ -14,7 +14,7 @@ export default function AboutPage() {
     <PublicPage ctaTitle="See what a live class is like">
       <section className="container-page flex flex-col gap-10 py-12 md:py-14">
         <PageIntro
-          label="About LessonLive"
+          label="About LiveLesson"
           title="Live exam classes that fit a Nigerian student’s phone and pocket"
         >
           We help students preparing for JAMB, WAEC, NECO and GCE learn from a
@@ -49,7 +49,7 @@ export default function AboutPage() {
               and Maths.
             </p>
             <p>
-              LessonLive puts a live teacher, your timetable and your class notes
+              LiveLesson puts a live teacher, your timetable and your class notes
               in one place, at a data cost a student can manage.
             </p>
             <p className="source-note">

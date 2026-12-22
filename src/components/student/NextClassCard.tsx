@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Chip } from "@/components/ui/Chip";
 import { Icon, icons } from "@/components/ui/Icon";
-import type { ClassDoc } from "@/lib/db/collections";
-import type { ExamCode } from "@/lib/exams";
+import type { ClassSession } from "@/lib/db/collections";
 import { joinState } from "@/lib/student/data";
 import { formatTimeRange, relativeDay, startsIn } from "@/lib/time";
 import { classTitle } from "./parts";
@@ -12,13 +11,10 @@ import { JoinButton } from "./JoinButton";
 export function NextClassCard({
   cls,
   now,
-  exams,
   heading = "h2",
 }: {
-  cls: ClassDoc;
+  cls: ClassSession;
   now: Date;
-  /** The student's exams: only these are shown on the card. */
-  exams: ExamCode[];
   heading?: "h1" | "h2";
 }) {
   const state = joinState(cls, now);
@@ -35,7 +31,7 @@ export function NextClassCard({
       <div className="flex items-start justify-between gap-3">
         <Chip tone="yellow">{status}</Chip>
         <div className="flex gap-1.5">
-          {cls.exams.filter((e) => exams.includes(e)).map((exam) => (
+          {cls.exams.map((exam) => (
             <span key={exam} className="inline-flex min-h-[26px] items-center rounded-full bg-forest-card px-2.5 text-xs font-semibold text-white">
               {exam}
             </span>

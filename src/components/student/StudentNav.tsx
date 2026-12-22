@@ -10,7 +10,7 @@ const items = [
   { href: "/classes", label: "Classes", short: "Classes", icon: icons.calendar },
   { href: "/catchup", label: "CatchUp Edu", short: "CatchUp Edu", icon: icons.pen },
   { href: "/notes", label: "Notes", short: "Notes", icon: icons.notes },
-  { href: "/account", label: "Account", short: "Me", icon: icons.user },
+  { href: "/account", label: "Account", short: "Account", icon: icons.user },
 ];
 
 type IsActive = (href: string) => boolean;

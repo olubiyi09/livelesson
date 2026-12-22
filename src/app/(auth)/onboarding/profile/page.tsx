@@ -7,15 +7,15 @@ import { redirect } from "next/navigation";
 import { isStaff, nextStepPath, requireUser } from "@/lib/auth/users";
 import { ProfileForm } from "./ProfileForm";
 
-export const metadata: Metadata = { title: "Tell us about you – LessonLive" };
+export const metadata: Metadata = { title: "Tell us about you – LiveLesson" };
 
 export default function ProfilePage() {
   return (
     <>
       <StepProgress step={1} total={2} backHref="/" />
       <AuthHeading title="Tell us about you">
-        A few details, then you go straight to your dashboard. You choose your
-        exam package there.
+        A few details, then you go straight to your dashboard. You subscribe
+        there.
       </AuthHeading>
       <Suspense fallback={<FormSkeleton rows={6} />}>
         <ProfileEntry />

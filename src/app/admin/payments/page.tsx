@@ -10,7 +10,7 @@ import { listPayments, paymentStats, type PaymentStatus, type PaymentTab } from 
 import { formatNaira } from "@/lib/packages";
 import { formatDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Payments – LessonLive admin" };
+export const metadata: Metadata = { title: "Payments – LiveLesson admin" };
 
 const statusChip: Record<PaymentStatus, { tone: "green" | "yellow" | "red" | "stone"; label: string }> = {
   paid: { tone: "green", label: "Paid" },
@@ -69,7 +69,7 @@ async function Payments({ searchParams }: Pick<PageProps<"/admin/payments">, "se
           <SearchBox action="/admin/payments" value={search} placeholder="Search by student or reference" hidden={tab !== "payments" ? { tab } : undefined} />
         </div>
         <Table
-          head={["Student", "Package", "Amount", "Method", "Date", "Status", "Access until"]}
+          head={["Student", "Subscription", "Amount", "Method", "Date", "Status", "Access until"]}
           empty={!rows.length && <p className="p-4 text-[14px] text-muted">{search ? "Nothing matches your search." : "Nothing here yet."}</p>}
         >
           {rows.map((r) => (

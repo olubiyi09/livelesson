@@ -6,7 +6,7 @@ import type { SubjectId } from "@/lib/subjects";
 import { getDb } from "./mongo";
 
 /**
- * LessonLive's own collections. Better Auth keeps its own
+ * LiveLesson's own collections. Better Auth keeps its own
  * (`user`, `session`, `account`, `verification`) in the same database.
  */
 
@@ -17,7 +17,12 @@ export type ProfileDoc = {
   guardian?: Guardian;
   /** Class reminder emails. Missing means on. */
   emailReminders?: boolean;
-  /** Classes the student turned the reminder off for. */
+  /**
+   * Classes the student gets a reminder email for (ids). A class is added
+   * when they turn its reminder on, or the first time they join it.
+   */
+  remindersOn?: string[];
+  /** Classes the student turned the reminder off for; joining does not turn these back on. */
   remindersOff?: string[];
   createdAt: Date;
   updatedAt: Date;
@@ -37,6 +42,8 @@ export type ConsentDoc = {
   expiresAt: Date;
   /** Kept as the record of consent (NDPA 2023). */
   givenAt?: Date;
+  /** Where consent was given from, kept with givenAt as evidence. */
+  givenFrom?: { ip: string; userAgent: string };
   /** Plain code and link, stored only outside production. */
   devCode?: string;
   devLink?: string;
@@ -53,37 +60,37 @@ export type OtpSendDoc = {
   devCode?: string;
 };
 
-/** A package students subscribe to. Created by the admin (for now, scripts/seed-dev.mts). */
+/**
+ * The All-in-One package: the one subscription LiveLesson sells. It covers
+ * every exam and every subject. `_id` is always "all-in-one" (see lib/plan.ts);
+ * the admin edits it on the Subscription page.
+ */
 export type PackageDoc = {
   _id: string;
   name: string;
-  exams: ExamCode[];
-  subjects: SubjectId[];
-  /** In naira. A package without a price cannot be bought yet. */
+  /** In naira. Students cannot subscribe until the admin sets it. */
   price?: number;
   /** Shown as "Valid for one term". */
   periodLabel: string;
   /** How long one payment lasts. */
   durationDays: number;
+  /** "Show to students". When off, nobody can subscribe or renew. */
   active: boolean;
-  sort: number;
-  /** Made by `npm run seed-dev`; removed when it runs again. */
-  sample?: true;
   createdAt: Date;
+  updatedAt?: Date;
 };
 
 /**
- * One payment for a package. `_id` is the payment reference sent to Paystack.
- * The package details are copied in, so later changes to the package do not
- * change what the student bought.
+ * One payment for the subscription. `_id` is the payment reference sent to
+ * Paystack. The name, price and length are copied in, so later changes to the
+ * package do not change what the student bought. A paid one whose dates
+ * include today gives the student every class and note.
  */
 export type SubscriptionDoc = {
   _id: string;
   userId: string;
   packageId: string;
   packageName: string;
-  exams: ExamCode[];
-  subjects: SubjectId[];
   amount: number;
   durationDays: number;
   status: "pending" | "paid" | "failed";
@@ -101,27 +108,40 @@ export type SubscriptionDoc = {
 };
 
 /** One live class on the timetable. */
+/** 1 = Monday … 7 = Sunday. */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/**
+ * A weekly class: "every Monday at 5:00 pm for 1 hour". It repeats every week
+ * until the admin deletes or unpublishes it. See src/lib/classes.ts for the
+ * dated meetings students see (ClassSession).
+ */
 export type ClassDoc = {
   _id: ObjectId;
   subject: SubjectId;
+  /** Optional, e.g. the course or this term's theme. Shown every week. */
   topic: string;
-  /** Exams this class is for. Students see it if their package covers one of them. */
+  /** Exams this class is for. Students filter their timetable by exam. */
   exams: ExamCode[];
   teacherName: string;
   /** The teacher's user id, for classes added from the admin timetable. */
   teacherId?: string;
-  startsAt: Date;
-  endsAt: Date;
+  /** Day of the week in Nigeria. */
+  weekday: Weekday;
+  /** Start time in Nigeria, in minutes after midnight (5:00 pm = 1020). */
+  startMinute: number;
+  durationMinutes: number;
   /** false while a class is a draft in the timetable builder. Missing means published. */
   published?: boolean;
-  /** Shared by the classes made from one "Repeat every week". */
-  seriesId?: ObjectId;
-  /** The teacher's meeting link (Zoom, Google Meet…). Set by the teacher before class. */
+  /** The teacher's meeting link (Zoom, Google Meet…), usually the same every week. */
   link?: string;
   /** Made by `npm run seed-dev`; removed when it runs again. */
   sample?: true;
   createdAt: Date;
 };
+
+/** One week's meeting of a weekly class, with real times. Not stored. */
+export type ClassSession = ClassDoc & { startsAt: Date; endsAt: Date };
 
 /** A PDF of class notes, or extra material, uploaded by a teacher. */
 export type NoteDoc = {
@@ -132,8 +152,17 @@ export type NoteDoc = {
   teacherName: string;
   kind: "note" | "material";
   fileName: string;
+  /** Where students open it: /api/notes/<id> for uploads, a public path for samples. */
   fileUrl: string;
   pages?: number;
+  /** The uploading teacher's user id. Only they can remove it. */
+  teacherId?: string;
+  /** The PDF in GridFS (bucket "note_files"). Missing for samples. */
+  fileId?: ObjectId;
+  /** File size in bytes. */
+  size?: number;
+  /** Which week's meeting of the class the notes are from. */
+  sessionStartsAt?: Date;
   /** Made by `npm run seed-dev`; removed when it runs again. */
   sample?: true;
   uploadedAt: Date;
@@ -179,7 +208,9 @@ export type AnnouncementDoc = {
   title: string;
   body: string;
   audience: AnnouncementAudience[];
-  /** Only students whose active package includes this exam. */
+  /** Only students with an active subscription. */
+  subscribersOnly?: boolean;
+  /** Older announcements were limited to one exam; read as subscribersOnly. */
   exam?: ExamCode;
   inApp: boolean;
   email: boolean;
@@ -194,8 +225,24 @@ export type AnnouncementDoc = {
 export type JoinDoc = {
   _id: ObjectId;
   userId: string;
+  /** The weekly class. */
   classId: ObjectId;
+  /** Which week's meeting they joined. */
+  sessionStartsAt?: Date;
   joinedAt: Date;
+};
+
+/** A reminder email sent (or being sent) for one meeting. `_id` is "<class id>:<start ms>:<user id>". Deleted after 3 days. */
+export type ReminderSendDoc = {
+  _id: string;
+  sentAt: Date;
+};
+
+/** One rate-limit counter (see lib/rate-limit.ts). Deleted automatically when it expires. */
+export type RateLimitDoc = {
+  _id: string;
+  count: number;
+  expiresAt: Date;
 };
 
 let indexesReady: Promise<unknown> | undefined;
@@ -214,17 +261,25 @@ export async function collections() {
   const examSubjects: Collection<ExamSubjectsDoc> = db.collection("exam_subjects");
   const classRequests: Collection<ClassRequestDoc> = db.collection("class_requests");
   const announcements: Collection<AnnouncementDoc> = db.collection("announcements");
+  const rateLimits: Collection<RateLimitDoc> = db.collection("rate_limits");
+  const reminderSends: Collection<ReminderSendDoc> = db.collection("reminder_sends");
 
   indexesReady ??= Promise.all([
     otpSends.createIndex({ sentAt: 1 }, { expireAfterSeconds: 15 * 60 }),
     consents.createIndex({ userId: 1 }),
     subscriptions.createIndex({ userId: 1, status: 1, expiresAt: -1 }),
-    classes.createIndex({ startsAt: 1 }),
+    classes.createIndex({ weekday: 1, startMinute: 1 }),
     notes.createIndex({ subject: 1, uploadedAt: -1 }),
+    notes.createIndex({ teacherId: 1, uploadedAt: -1 }),
+    classes.createIndex({ teacherId: 1 }),
+    classRequests.createIndex({ teacherId: 1, status: 1 }),
     joins.createIndex({ classId: 1, userId: 1 }),
     subscriptions.createIndex({ status: 1, paidAt: -1 }),
     classRequests.createIndex({ status: 1, createdAt: -1 }),
     announcements.createIndex({ status: 1, sentAt: -1 }),
+    rateLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    reminderSends.createIndex({ sentAt: 1 }, { expireAfterSeconds: 3 * 24 * 60 * 60 }),
+    profiles.createIndex({ remindersOn: 1 }),
   ]).catch((error) => {
     indexesReady = undefined;
     throw error;
@@ -244,5 +299,7 @@ export async function collections() {
     examSubjects,
     classRequests,
     announcements,
+    rateLimits,
+    reminderSends,
   };
 }

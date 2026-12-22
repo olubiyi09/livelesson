@@ -4,7 +4,7 @@ import { Notice } from "@/components/forms/Notice";
 import { ButtonLink } from "@/components/ui/Button";
 import { WHATSAPP_SUPPORT_URL } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Forgot your password? – LessonLive" };
+export const metadata: Metadata = { title: "Forgot your password? – LiveLesson" };
 
 export default function StaffForgotPage() {
   return (
@@ -20,7 +20,7 @@ export default function StaffForgotPage() {
       </ButtonLink>
       <Notice tone="plain">
         For your safety, never share your password with anyone, including
-        people who say they are from LessonLive.
+        people who say they are from LiveLesson.
       </Notice>
     </>
   );

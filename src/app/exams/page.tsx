@@ -6,8 +6,8 @@ import { Chip, type Tone } from "@/components/ui/Chip";
 import { CheckItem } from "@/components/ui/Icon";
 
 export const metadata: Metadata = {
-  title: "Exams – LessonLive",
-  description: "Live classes for JAMB, WAEC, NECO and GCE. Sign up, choose a package, and join from your phone.",
+  title: "Exams – LiveLesson",
+  description: "Live classes for JAMB, WAEC, NECO and GCE. Sign up, subscribe once, and join from your phone.",
 };
 
 const exams: { name: string; tag: string; tone: Tone; body: string; points: string[] }[] = [
@@ -62,8 +62,8 @@ export default function ExamsPage() {
     <PublicPage ctaTitle="Learn live from a teacher this week">
       <section className="container-page flex flex-col gap-8 py-12 md:py-14">
         <PageIntro label="Exams" title="One platform for JAMB, WAEC, NECO and GCE">
-          Sign up first. Then choose the package that covers your exam and the
-          subjects you need. Classes for your package appear on your timetable.
+          Sign up first, then subscribe. One subscription covers every exam and
+          every subject, and your classes appear on your timetable.
         </PageIntro>
 
         <div className="grid gap-4 md:grid-cols-2">
@@ -87,12 +87,12 @@ export default function ExamsPage() {
           <div className="flex flex-col gap-1">
             <h2 className="text-xl">Sitting more than one exam?</h2>
             <p className="text-body-on-soft">
-              Ask about a combined package, for example JAMB + WAEC, which can
-              cost less than buying both.
+              One package covers JAMB, WAEC, NECO and GCE. There is nothing
+              extra to buy for a second exam.
             </p>
           </div>
           <ButtonLink href="/#pricing" variant="dark">
-            See packages
+            See pricing
           </ButtonLink>
         </Card>
       </section>

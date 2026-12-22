@@ -5,7 +5,8 @@ type Variant = "primary" | "secondary" | "dark" | "sun" | "outlineLight";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky";
+  // Keyboard focus comes from the global :focus-visible rule in globals.css (yellow on dark backgrounds).
+  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors";
 
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-white hover:bg-brand-dark",

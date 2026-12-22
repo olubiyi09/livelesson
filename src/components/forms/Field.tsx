@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 export const inputClasses =
-  "min-h-12 w-full rounded-xl border-[1.5px] border-line-strong bg-white px-3.5 text-base font-medium text-ink placeholder:font-normal placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand-soft aria-[invalid=true]:border-danger";
+  "min-h-12 w-full rounded-xl border-[1.5px] border-field bg-white px-3.5 text-base font-medium text-ink placeholder:font-normal placeholder:text-placeholder focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand-soft aria-[invalid=true]:border-danger";
 
 export function Field({
   id,
@@ -93,7 +93,7 @@ export function PhonePrefix() {
   return (
     <span
       aria-hidden="true"
-      className="flex min-h-12 w-[76px] flex-none items-center justify-center rounded-xl border-[1.5px] border-line-strong bg-white text-base font-semibold"
+      className="flex min-h-12 w-[76px] flex-none items-center justify-center rounded-xl border-[1.5px] border-field bg-white text-base font-semibold"
     >
       +234
     </span>

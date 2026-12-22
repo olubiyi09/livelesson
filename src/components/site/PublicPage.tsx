@@ -11,7 +11,7 @@ export function PublicPage({ ctaTitle, children }: { ctaTitle?: string; children
     // Bottom padding on phones leaves room for the pinned sign-up bar.
     <div className="pb-[73px] md:pb-0">
       <SiteHeader />
-      <main>{children}</main>
+      <main id="main">{children}</main>
       {ctaTitle && <FinalCta title={ctaTitle} />}
       <SiteFooter />
       <MobileSignupBar />

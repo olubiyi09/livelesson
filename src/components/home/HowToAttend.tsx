@@ -11,8 +11,8 @@ const steps = [
   {
     icon: icons.calendar,
     tone: "yellow",
-    title: "2. Choose a package",
-    body: "Your timetable fills with the classes in your package, with an email reminder before each one.",
+    title: "2. Subscribe",
+    body: "One subscription covers every exam and subject. Your timetable fills with your classes, with an email reminder before each one.",
   },
   {
     icon: icons.video,

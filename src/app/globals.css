@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
-/* LessonLive design tokens, taken from the UI design file. */
+/* LiveLesson design tokens, taken from the UI design file. */
 @theme {
   --color-ink: #14181f;
   --color-muted: #59605a;
   --color-canvas: #f6f4ee;
   --color-line: #e4e0d4;
   --color-line-strong: #c9c3b2;
+  /* Borders of inputs, selects and checkboxes: 3:1 or more on white and on canvas, so the field is visible. */
+  --color-field: #8f897a;
+  /* Placeholder text: 4.5:1 on white. */
+  --color-placeholder: #6f756f;
 
   --color-brand: #0f6b4a;
   --color-brand-dark: #0b5238;
@@ -49,6 +53,19 @@
     line-height: 1.45;
   }
 
+  /*
+   * One keyboard focus style everywhere: sky blue on light backgrounds,
+   * yellow on the dark green and near-black areas (sky is under 3:1 there).
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-sky);
+    outline-offset: 2px;
+  }
+
+  :where(.bg-forest, .bg-forest-card, .bg-ink) :focus-visible {
+    outline-color: var(--color-sun);
+  }
+
   h1,
   h2,
   h3,
@@ -72,5 +89,76 @@
 
   & a {
     @apply text-brand-dark underline-offset-2 hover:underline;
+  }
+}
+
+/*
+ * A brown-and-gold highlight that travels around the border, used on the hero
+ * pill. The pill keeps its soft yellow fill; the border is a rotating conic
+ * gradient. Stays still for people who ask for reduced motion.
+ */
+@property --orbit-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.orbit-border {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--color-sun-soft), var(--color-sun-soft)) padding-box,
+    conic-gradient(
+        from var(--orbit-angle),
+        rgb(107 74 0 / 0.18) 0deg,
+        rgb(107 74 0 / 0.18) 200deg,
+        var(--color-sun) 270deg,
+        var(--color-sun-ink) 330deg,
+        rgb(107 74 0 / 0.18) 360deg
+      )
+      border-box;
+  animation: orbit-border 3.5s linear infinite;
+}
+
+@keyframes orbit-border {
+  to {
+    --orbit-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-border {
+    animation: none;
+    background:
+      linear-gradient(var(--color-sun-soft), var(--color-sun-soft)) padding-box,
+      linear-gradient(rgb(107 74 0 / 0.45), rgb(107 74 0 / 0.45)) border-box;
+  }
+}
+
+/* Public site header: blends into the page at the top, turns white with a
+   border once the page scrolls. CSS only (scroll-driven animation); browsers
+   without it keep the solid white header. */
+.site-header {
+  background-color: #fff;
+  border-bottom: 1px solid var(--color-line);
+}
+
+@supports (animation-timeline: scroll()) {
+  .site-header {
+    animation: site-header-solid linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 80px;
+  }
+}
+
+@keyframes site-header-solid {
+  from {
+    background-color: var(--color-canvas);
+    border-bottom-color: transparent;
+    box-shadow: 0 0 0 transparent;
+  }
+  to {
+    background-color: #fff;
+    border-bottom-color: var(--color-line);
+    box-shadow: 0 4px 16px -10px rgb(20 24 31 / 0.25);
   }
 }

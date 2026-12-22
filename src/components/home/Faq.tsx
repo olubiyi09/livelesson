@@ -17,7 +17,7 @@ const questions = [
   },
   {
     q: "Can I do JAMB and WAEC together?",
-    a: "Yes. Choose a combined package, like JAMB + WAEC, and your timetable shows classes for each.",
+    a: "Yes. One subscription covers JAMB, WAEC, NECO and GCE, so there is nothing extra to buy. Filter your timetable by exam to see the classes for each.",
   },
 ];
 

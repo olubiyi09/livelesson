@@ -7,9 +7,8 @@ import { Field, FormError, Select, TextInput, inputClasses } from "@/components/
 import { initialFormState } from "@/components/forms/form-state";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { Icon, icons } from "@/components/ui/Icon";
-import { EXAMS, type ExamCode } from "@/lib/exams";
 
-type Counts = { allStudents: number; teachers: number; studentsByExam: Record<ExamCode, number> };
+type Counts = { allStudents: number; subscribers: number; teachers: number };
 
 export function AnnouncementForm({ counts, emailReady }: { counts: Counts; emailReady: boolean }) {
   const [state, action] = useActionState(saveAnnouncementAction, initialFormState);
@@ -17,7 +16,7 @@ export function AnnouncementForm({ counts, emailReady }: { counts: Counts; email
   const [body, setBody] = useState("");
   const [students, setStudents] = useState(true);
   const [teachers, setTeachers] = useState(false);
-  const [exam, setExam] = useState<"" | ExamCode>("");
+  const [subscribersOnly, setSubscribersOnly] = useState(false);
   const [email, setEmail] = useState(true);
   const e = state.fieldErrors ?? {};
   // After a send or a saved draft the form remounts empty: clear the preview too.
@@ -28,7 +27,7 @@ export function AnnouncementForm({ counts, emailReady }: { counts: Counts; email
     setBody("");
   }
 
-  const studentCount = students ? (exam ? counts.studentsByExam[exam] : counts.allStudents) : 0;
+  const studentCount = students ? (subscribersOnly ? counts.subscribers : counts.allStudents) : 0;
   const people = studentCount + (teachers ? counts.teachers : 0);
 
   return (
@@ -69,14 +68,16 @@ export function AnnouncementForm({ counts, emailReady }: { counts: Counts; email
           </div>
           {e.audience && <p className="mt-1 text-[12.5px] font-medium text-danger">{e.audience}</p>}
         </fieldset>
-        <Field id="a-exam" label="Limit to exam" hint="Only students whose active package includes this exam.">
-          <Select id="a-exam" name="exam" value={exam} onChange={(ev) => setExam(ev.target.value as "" | ExamCode)} disabled={!students}>
+        <Field id="a-who" label="Which students" hint="Subscribers are students with an active All-in-One subscription.">
+          <Select
+            id="a-who"
+            name="subscribersOnly"
+            value={subscribersOnly ? "on" : ""}
+            onChange={(ev) => setSubscribersOnly(ev.target.value === "on")}
+            disabled={!students}
+          >
             <option value="">All students</option>
-            {EXAMS.map((x) => (
-              <option key={x} value={x}>
-                {x} only
-              </option>
-            ))}
+            <option value="on">Subscribers only</option>
           </Select>
         </Field>
         <fieldset>

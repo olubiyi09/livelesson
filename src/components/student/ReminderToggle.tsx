@@ -23,7 +23,7 @@ export function ReminderToggle({ classId, on, at }: { classId: string; on: boole
       className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] hover:bg-canvas ${optimisticOn ? "text-muted" : "text-muted/70"}`}
     >
       <Icon d={icons.bell} className="size-4" />
-      {optimisticOn ? `Email reminder at ${at}` : "Reminder off"}
+      {optimisticOn ? `Email reminder at ${at}` : `Remind me at ${at}`}
     </button>
   );
 }

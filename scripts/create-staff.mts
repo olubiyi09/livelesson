@@ -1,6 +1,8 @@
 /**
  * Creates a teacher or admin account, or gives an existing one a new
  * temporary password. They choose their own password at first log-in.
+ * The temporary password works for TEMP_PASSWORD_DAYS days. It is emailed to
+ * them when RESEND_API_KEY and EMAIL_FROM are set, and always printed here.
  *
  *   npm run create-staff -- --email ade@example.com --name "Mr. Adebayo" --role teacher
  *
@@ -12,7 +14,9 @@ import { parseArgs } from "node:util";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { MongoClient } from "mongodb";
-import { isStaffRole, userAdditionalFields } from "../src/lib/auth/roles.ts";
+import { isStaffRole, TEMP_PASSWORD_DAYS, tempPasswordExpiry, userAdditionalFields } from "../src/lib/auth/roles.ts";
+import { deliverViaResend, isEmailConfigured, saveDevPreview } from "../src/lib/email/resend.ts";
+import { staffPasswordEmail } from "../src/lib/email/templates.ts";
 
 try {
   process.loadEnvFile(".env.local");
@@ -52,6 +56,7 @@ try {
   const ctx = await auth.$context;
   const hash = await ctx.password.hash(tempPassword);
 
+  const tempPasswordExpiresAt = tempPasswordExpiry();
   const found = await ctx.internalAdapter.findUserByEmail(email);
   let userId: string;
   if (found) {
@@ -59,6 +64,7 @@ try {
     await ctx.internalAdapter.updateUser(userId, {
       role,
       mustChangePassword: true,
+      tempPasswordExpiresAt,
       ...(values.name ? { name: values.name } : {}),
     });
   } else {
@@ -72,6 +78,7 @@ try {
       emailVerified: true,
       role,
       mustChangePassword: true,
+      tempPasswordExpiresAt,
     }, { method: "admin" });
     userId = user.id;
   }
@@ -89,9 +96,30 @@ try {
   // Log them out everywhere, so the old password's sessions end.
   await ctx.internalAdapter.deleteUserSessions(userId);
 
+  const origin = process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL).origin : "http://localhost:3000";
+  const message = {
+    to: email,
+    ...staffPasswordEmail({
+      name: values.name || found?.user.name,
+      email,
+      role,
+      tempPassword,
+      loginUrl: `${origin}/staff/login`,
+      expiresInDays: TEMP_PASSWORD_DAYS,
+      kind: found ? "reset" : "invite",
+    }),
+  };
+  const emailed = isEmailConfigured() && (await deliverViaResend([message])) === 1;
+
   console.log(`${found ? "Updated" : "Created"} ${role} account for ${email}.`);
-  console.log(`Temporary password: ${tempPassword}`);
-  console.log("They log in at /staff/login and then choose their own password.");
+  console.log(`Temporary password: ${tempPassword} (works for ${TEMP_PASSWORD_DAYS} days)`);
+  console.log(`They log in at ${origin}/staff/login and then choose their own password.`);
+  if (emailed) console.log("Emailed them the temporary password.");
+  else {
+    console.log(isEmailConfigured() ? "The email could not be sent: give them the password yourself." : "Email is not set up (RESEND_API_KEY, EMAIL_FROM): give them the password yourself.");
+    const preview = saveDevPreview(message);
+    if (preview) console.log(`Email preview: ${preview}`);
+  }
 } catch (error) {
   console.error("Could not create the account:", (error as Error).message);
   if (!process.env.MONGODB_URI) console.error("MONGODB_URI is empty, so this needs `npm run dev` to be running.");

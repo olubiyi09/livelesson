@@ -17,7 +17,7 @@ export function AdminHeader({ title, intro, children }: { title: string; intro?:
 }
 
 export function AdminBody({ children }: { children: ReactNode }) {
-  return <main className="flex flex-col gap-4 px-4 py-4 lg:px-8 lg:py-6">{children}</main>;
+  return <main id="main" className="flex flex-col gap-4 px-4 py-4 lg:px-8 lg:py-6">{children}</main>;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -76,13 +76,13 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
 /** Segmented tabs that are plain links (the choice lives in the address). */
 export function TabLinks({ tabs, label }: { tabs: { href: string; label: string; active: boolean }[]; label: string }) {
   return (
-    <nav aria-label={label} className="inline-flex gap-1 rounded-xl bg-stone-soft p-1">
+    <nav aria-label={label} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl bg-stone-soft p-1">
       {tabs.map((t) => (
         <Link
           key={t.href}
           href={t.href}
           aria-current={t.active ? "page" : undefined}
-          className={`grid min-h-10 place-items-center rounded-lg px-5 text-[14px] font-semibold ${t.active ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+          className={`grid min-h-10 flex-none place-items-center rounded-lg px-5 text-[14px] font-semibold ${t.active ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
         >
           {t.label}
         </Link>

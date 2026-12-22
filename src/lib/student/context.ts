@@ -5,7 +5,7 @@ import { hasConsent, isStaff, nextStepPath, requireUser } from "@/lib/auth/users
 import { getActiveSubscription } from "./data";
 
 /**
- * The signed-in student and their active package, read once per request.
+ * The signed-in student and their active subscription, read once per request.
  * Sends anyone who is not a signed-up student to where they belong.
  */
 export const getStudent = cache(async () => {

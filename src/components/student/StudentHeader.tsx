@@ -4,7 +4,7 @@ import { getStudent } from "@/lib/student/context";
 import { greeting } from "@/lib/time";
 import { initials } from "./parts";
 
-/** Name and package at the bottom of the sidebar. */
+/** Name and subscription at the bottom of the sidebar. */
 export async function SidebarUser() {
   const { profile, subscription } = await getStudent();
   return (
@@ -14,13 +14,13 @@ export async function SidebarUser() {
       </span>
       <div className="min-w-0">
         <div className="truncate text-sm font-semibold text-white">{profile.name}</div>
-        <div className="truncate text-xs text-forest-muted">{subscription?.packageName ?? "No package yet"}</div>
+        <div className="truncate text-xs text-forest-muted">{subscription ? `${subscription.packageName} package` : "Not subscribed yet"}</div>
       </div>
     </div>
   );
 }
 
-/** "Good evening, Chidera" with their package on the right. */
+/** "Good evening, Chidera" with their subscription on the right. */
 export async function GreetingHeader() {
   const { firstName, subscription, now } = await getStudent();
   return (
@@ -30,9 +30,9 @@ export async function GreetingHeader() {
         <h1 className="text-[22px]">{firstName}</h1>
       </div>
       {subscription ? (
-        <Chip className="hidden sm:inline-flex">{subscription.packageName}</Chip>
+        <Chip className="hidden sm:inline-flex">{subscription.packageName} package</Chip>
       ) : (
-        <Chip tone="yellow">No package yet</Chip>
+        <Chip tone="yellow">Not subscribed yet</Chip>
       )}
     </PageHeader>
   );
@@ -50,6 +50,6 @@ export function PageHeader({ children }: { children: ReactNode }) {
 /** Page content area. */
 export function PageBody({ children, narrow = false }: { children: ReactNode; narrow?: boolean }) {
   return (
-    <main className={`flex flex-col gap-4 px-4 py-4 lg:px-8 lg:py-6 ${narrow ? "max-w-[720px]" : ""}`}>{children}</main>
+    <main id="main" className={`flex flex-col gap-4 px-4 py-4 lg:px-8 lg:py-6 ${narrow ? "max-w-[720px]" : ""}`}>{children}</main>
   );
 }

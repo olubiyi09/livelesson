@@ -7,7 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { WHATSAPP_SUPPORT_URL, hasWhatsAppNumber } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Help and FAQ – LessonLive",
+  title: "Help and FAQ – LiveLesson",
   description: "How to join a live class, find your notes, pay, and why a parent confirms sign-up.",
 };
 
@@ -18,7 +18,7 @@ const questions = [
   {
     id: "join",
     q: "How do I join a live class?",
-    a: "Open Classes and tap Join now. The button appears 15 minutes before the class starts, once your teacher has shared the link. You need an active package. We also email you the link.",
+    a: "Open Classes and tap Join now. The button appears 15 minutes before the class starts, once your teacher has shared the link. You need an active subscription. We also email you the link.",
   },
   {
     id: "notes",
@@ -28,11 +28,11 @@ const questions = [
   {
     id: "pay",
     q: "How do I pay with USSD or transfer?",
-    a: "When you subscribe to a package, Paystack shows the ways to pay. Choose Bank transfer or USSD and follow the steps. A parent can also pay from their own phone.",
+    a: "When you subscribe, Paystack shows the ways to pay. Choose Bank transfer or USSD and follow the steps. A parent can also pay from their own phone.",
   },
   {
-    id: "package-ends",
-    q: "What happens when my package ends?",
+    id: "subscription-ends",
+    q: "What happens when my subscription ends?",
     a: "We email you before it ends so you can renew. After it ends, you cannot join new classes until you subscribe again.",
   },
   {

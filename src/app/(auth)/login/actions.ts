@@ -7,6 +7,8 @@ import { getAuth, isGoogleConfigured } from "@/lib/auth/auth";
 import { sendEmailCode, verifyEmailCode } from "@/lib/auth/email-code";
 import { clearPendingEmail, getPendingEmail, setPendingEmail } from "@/lib/auth/pending-email";
 import { getSignupState, nextStepPath } from "@/lib/auth/users";
+import { MINUTE_MS, hitRateLimit, waitText } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/request";
 import { isSixDigitCode, isValidEmail, normalizeEmail } from "@/lib/validation";
 
 export async function googleAction(): Promise<FormState> {
@@ -19,7 +21,7 @@ export async function googleAction(): Promise<FormState> {
       provider: "google",
       // After Google, /auth/continue sends them to their next sign-up step.
       callbackURL: "/auth/continue",
-      errorCallbackURL: "/login?error=google",
+      errorCallbackURL: "/login",
     },
     headers: await headers(),
   });
@@ -40,7 +42,13 @@ export async function sendCodeAction(_prev: FormState, formData: FormData): Prom
   }
 
   // During the one-minute wait a code is already on its way, so carry on to the code screen.
-  await sendEmailCode(email);
+  const result = await sendEmailCode(email);
+  if (!result.ok && result.reason === "limited") {
+    return { error: `Too many codes asked for. Please wait ${waitText(result.retryInSeconds)} and try again.`, values: { email: raw } };
+  }
+  if (!result.ok && result.reason === "unavailable") {
+    return { error: "We could not send the code just now. Please try again in a few minutes.", values: { email: raw } };
+  }
   await setPendingEmail(email);
   redirect("/login/verify");
 }
@@ -52,6 +60,9 @@ export async function verifyCodeAction(prev: FormState, formData: FormData): Pro
 
   const code = String(formData.get("code") ?? "").trim();
   if (!isSixDigitCode(code)) return { error: "Enter all 6 digits of the code.", attempt };
+
+  const limit = await hitRateLimit(`email-code-verify:ip:${await clientIp()}`, 30, 15 * MINUTE_MS);
+  if (!limit.ok) return { error: `Too many tries. Please wait ${waitText(limit.retryInSeconds)} and try again.`, attempt };
 
   const result = await verifyEmailCode(email, code);
   if (!result.ok) {
@@ -72,7 +83,8 @@ export async function resendCodeAction(): Promise<FormState> {
   if (!email) redirect("/login");
   const result = await sendEmailCode(email);
   if (!result.ok) {
-    return { error: `Please wait ${result.retryInSeconds} seconds before asking again.` };
+    if (result.reason === "unavailable") return { error: "We could not send the code just now. Please try again in a few minutes." };
+    return { error: `Please wait ${waitText(result.retryInSeconds)} before asking again.` };
   }
   return { notice: "New code sent. Check your inbox." };
 }

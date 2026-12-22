@@ -1,9 +1,12 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/forms/form-state";
 import { isSixDigitCode } from "@/lib/validation";
-import { giveConsent, resendConsentCode } from "@/lib/auth/users";
+import { getCurrentUser, giveConsent, resendConsentCode } from "@/lib/auth/users";
+import { MINUTE_MS, hitRateLimit, waitText } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/request";
 
 export async function giveConsentAction(
   token: string,
@@ -17,10 +20,20 @@ export async function giveConsentAction(
   const code = String(formData.get("code") ?? "").trim();
   if (!isSixDigitCode(code)) return { error: "Enter all 6 digits of the code.", attempt };
 
-  const result = await giveConsent(token, code);
+  const ip = await clientIp();
+  const limit = await hitRateLimit(`consent-give:ip:${ip}`, 30, 15 * MINUTE_MS);
+  if (!limit.ok) return { error: `Too many tries. Please wait ${waitText(limit.retryInSeconds)} and try again.`, attempt };
+
+  const visitor = await getCurrentUser();
+  const result = await giveConsent(String(token), code, {
+    userId: visitor?.id,
+    ip,
+    userAgent: (await headers()).get("user-agent") ?? "",
+  });
   if (!result.ok) {
     const messages = {
       invalid: "This link no longer works. Ask your child to send a new one.",
+      own_account: "You are signed in to LiveLesson as the student. A parent or guardian must open this link on their own phone.",
       expired_code: "This code has expired. Tap Resend code to get a new one.",
       too_many: "Too many wrong tries. Tap Resend code to get a new one.",
       wrong: `That code is not right. Check the text message and try again.${
@@ -35,10 +48,11 @@ export async function giveConsentAction(
 }
 
 export async function resendConsentCodeAction(token: string): Promise<FormState> {
-  const result = await resendConsentCode(token);
+  const result = await resendConsentCode(String(token));
   if (result.ok) return { notice: "New code sent by text message." };
-  if (result.reason === "cooldown") {
-    return { error: `Please wait ${result.retryInSeconds} seconds before asking again.` };
+  if (result.reason === "cooldown" || result.reason === "limited") {
+    return { error: `Please wait ${waitText(result.retryInSeconds)} before asking again.` };
   }
+  if (result.reason === "unavailable") return { error: "We cannot send text messages just now. Please try again later." };
   return { error: "This link no longer works. Ask your child to send a new one." };
 }

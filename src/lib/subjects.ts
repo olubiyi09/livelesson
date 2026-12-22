@@ -1,9 +1,8 @@
 /**
- * Every subject LessonLive can teach. Which of them each exam offers is set by
+ * Every subject LiveLesson can teach. Which of them each exam offers is set by
  * the admin on the Subjects page (see DEFAULT_EXAM_SUBJECTS for the start).
- * Subjects taught on LessonLive. Packages, classes and notes refer to a
- * subject by its id. `name` is the full name (timetable, notes); `short` is
- * the label on package chips.
+ * Subjects taught on LiveLesson. Classes and notes refer to a subject by its
+ * id. `name` is the full name (timetable, notes); `short` is the label on chips.
  */
 export const SUBJECTS = {
   english: { name: "Use of English", short: "English", tone: "blue" },
@@ -41,7 +40,3 @@ export function isSubjectId(value: unknown): value is SubjectId {
 export function subjectName(id: SubjectId) {
   return SUBJECTS[id].name;
 }
-
-/** Ready-made subject groups for the package form. */
-export const SCIENCE_SET: SubjectId[] = ["english", "maths", "physics", "chemistry", "biology"];
-export const ARTS_SET: SubjectId[] = ["english", "maths", "government", "literature", "crs"];

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/forms/form-state";
 import { CLASS_LEVELS, NIGERIAN_STATES } from "@/lib/exams";
+import { waitText } from "@/lib/rate-limit";
 import { requestOrigin } from "@/lib/request";
 import { normalizeNigerianPhone } from "@/lib/validation";
 import {
@@ -88,10 +89,13 @@ export async function sendGuardianLinkAction(_prev: FormState, formData: FormDat
 
   const result = await startGuardianConsent(user.id, phone, await requestOrigin());
   if (!result.ok) {
-    return {
-      error: `We just sent a link to this number. You can send it again in ${result.retryInSeconds} seconds.`,
-      values: { guardianPhone: raw },
-    };
+    const error =
+      result.reason === "unavailable"
+        ? "We cannot send text messages just now. Please try again later."
+        : result.reason === "limited"
+          ? `You have sent the most links allowed today. Try again in ${waitText(result.retryInSeconds)}.`
+          : `We just sent a link to this number. You can send it again in ${waitText(result.retryInSeconds)}.`;
+    return { error, values: { guardianPhone: raw } };
   }
   redirect("/onboarding/guardian");
 }
@@ -101,7 +105,8 @@ export async function resendGuardianLinkAction(): Promise<FormState> {
   if (!user.guardian) redirect("/onboarding/guardian");
   const result = await startGuardianConsent(user.id, user.guardian.phone, await requestOrigin());
   if (!result.ok) {
-    return { error: `Please wait ${result.retryInSeconds} seconds before sending again.` };
+    if (result.reason === "unavailable") return { error: "We cannot send text messages just now. Please try again later." };
+    return { error: `Please wait ${waitText(result.retryInSeconds)} before sending again.` };
   }
   return { notice: "New link sent. The old link no longer works." };
 }

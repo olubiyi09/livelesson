@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 
 const navLinks = [
+  { href: "/", label: "Home" },
   { href: "/exams", label: "Exams" },
   { href: "/teachers", label: "Teachers" },
   { href: "/#pricing", label: "Pricing" },
@@ -11,8 +12,8 @@ const navLinks = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-white">
-      <div className="container-page flex min-h-[72px] items-center justify-between gap-4 py-2.5">
+    <header className="site-header sticky top-0 z-10">
+      <div className="container-page flex min-h-18 items-center justify-between gap-4 py-2.5">
         <Logo />
 
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
@@ -35,7 +36,7 @@ export function SiteHeader() {
             Log in
           </Link>
           <Link
-            href="/signup"
+            href="/login"
             className="inline-flex min-h-11 items-center rounded-xl bg-brand px-3.5 text-sm font-semibold text-white hover:bg-brand-dark"
           >
             Sign up

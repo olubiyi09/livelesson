@@ -1,10 +1,10 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
-import { setPackageActiveAction } from "@/app/admin/actions";
+import { setSubscriptionActiveAction } from "@/app/admin/actions";
 
-/** "Active / Hidden" switch on a package card. */
-export function ActiveSwitch({ id, name, active }: { id: string; name: string; active: boolean }) {
+/** "Active / Hidden" switch on the package card. */
+export function ActiveSwitch({ name, active }: { name: string; active: boolean }) {
   const [on, setOn] = useOptimistic(active);
   const [, startTransition] = useTransition();
   return (
@@ -18,7 +18,7 @@ export function ActiveSwitch({ id, name, active }: { id: string; name: string; a
         onClick={() =>
           startTransition(async () => {
             setOn(!on);
-            await setPackageActiveAction(id, !on);
+            await setSubscriptionActiveAction(!on);
           })
         }
         className={`relative h-7 w-11 flex-none rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong"}`}

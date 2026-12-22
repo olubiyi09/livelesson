@@ -8,13 +8,15 @@ import { ExamChips, classTitle } from "@/components/student/parts";
 import { ReminderToggle } from "@/components/student/ReminderToggle";
 import { PageBody, PageHeader } from "@/components/student/StudentHeader";
 import { Chip } from "@/components/ui/Chip";
-import type { ClassDoc, SubscriptionDoc } from "@/lib/db/collections";
+import { sessionKey } from "@/lib/classes";
+import type { ClassSession } from "@/lib/db/collections";
+import { EXAMS, isExamCode, type ExamCode } from "@/lib/exams";
 import { getStudent } from "@/lib/student/context";
 import { getReminderSettings, getTimetable, joinState } from "@/lib/student/data";
-import { SUBJECTS, isSubjectId, type SubjectId } from "@/lib/subjects";
+import { SUBJECTS } from "@/lib/subjects";
 import { DAY_MS, REMINDER_BEFORE_MS, TIME_ZONE, dayKey, formatLongDay, formatTime, formatTimeRange, startsIn } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Classes – LessonLive" };
+export const metadata: Metadata = { title: "Classes – LiveLesson" };
 
 type View = "list" | "calendar";
 
@@ -29,7 +31,7 @@ export default function ClassesPage({ searchParams }: PageProps<"/classes">) {
 async function Classes({ searchParams }: Pick<PageProps<"/classes">, "searchParams">) {
   const { subscription, now, user } = await getStudent();
   const params = await searchParams;
-  const subject = typeof params.subject === "string" && isSubjectId(params.subject) ? params.subject : undefined;
+  const exam = typeof params.exam === "string" && isExamCode(params.exam) ? params.exam : undefined;
   const view: View = params.view === "calendar" ? "calendar" : "list";
 
   if (!subscription) {
@@ -46,15 +48,15 @@ async function Classes({ searchParams }: Pick<PageProps<"/classes">, "searchPara
   }
 
   const [classes, reminders] = await Promise.all([
-    getTimetable(subscription, { now, days: view === "calendar" ? 7 : 14, subject }),
+    getTimetable({ now, days: view === "calendar" ? 7 : 14, exam }),
     getReminderSettings(user.id),
   ]);
   const days = groupByDay(classes);
-  const hrefFor = (next: { subject?: SubjectId | null; view?: View }) => {
+  const hrefFor = (next: { exam?: ExamCode | null; view?: View }) => {
     const q = new URLSearchParams();
-    const s = next.subject === undefined ? subject : next.subject;
+    const e = next.exam === undefined ? exam : next.exam;
     const v = next.view ?? view;
-    if (s) q.set("subject", s);
+    if (e) q.set("exam", e);
     if (v === "calendar") q.set("view", v);
     const str = q.toString();
     return str ? `/classes?${str}` : "/classes";
@@ -65,13 +67,13 @@ async function Classes({ searchParams }: Pick<PageProps<"/classes">, "searchPara
       <PageHeader>
         <h1 className="text-[22px]">Classes</h1>
         <div className="flex w-full flex-col gap-3 lg:w-auto lg:flex-row lg:items-center">
-          <nav aria-label="Filter by subject" className="-mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-            <FilterChip href={hrefFor({ subject: null })} active={!subject}>
-              All subjects
+          <nav aria-label="Filter by exam" className="-mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+            <FilterChip href={hrefFor({ exam: null })} active={!exam}>
+              All
             </FilterChip>
-            {subscription.subjects.map((s) => (
-              <FilterChip key={s} href={hrefFor({ subject: s })} active={subject === s}>
-                {SUBJECTS[s].short}
+            {EXAMS.map((e) => (
+              <FilterChip key={e} href={hrefFor({ exam: e })} active={exam === e}>
+                {e}
               </FilterChip>
             ))}
           </nav>
@@ -89,8 +91,8 @@ async function Classes({ searchParams }: Pick<PageProps<"/classes">, "searchPara
         {view === "list" && <WeekStrip now={now} days={days} />}
         {classes.length === 0 ? (
           <p className="rounded-2xl border border-line bg-white p-4 text-muted">
-            {subject
-              ? `No ${SUBJECTS[subject].name} classes in the next two weeks.`
+            {exam
+              ? `No ${exam} classes in the next two weeks.`
               : "No classes in the next two weeks yet. Your teachers are setting up the timetable."}
           </p>
         ) : view === "list" ? (
@@ -101,11 +103,10 @@ async function Classes({ searchParams }: Pick<PageProps<"/classes">, "searchPara
               </h2>
               {dayClasses.map((cls) => (
                 <ClassRow
-                  key={String(cls._id)}
+                  key={sessionKey(cls)}
                   cls={cls}
                   now={now}
-                  sub={subscription}
-                  reminderOn={reminders.emailReminders && !reminders.remindersOff.has(String(cls._id))}
+                  reminderOn={reminders.emailReminders && reminders.remindersOn.has(String(cls._id))}
                   remindersEnabled={reminders.emailReminders}
                 />
               ))}
@@ -153,9 +154,9 @@ function ViewTab({ href, active, children }: { href: string; active: boolean; ch
   );
 }
 
-type Day = { key: string; date: Date; classes: ClassDoc[] };
+type Day = { key: string; date: Date; classes: ClassSession[] };
 
-function groupByDay(classes: ClassDoc[]): Day[] {
+function groupByDay(classes: ClassSession[]): Day[] {
   const days = new Map<string, Day>();
   for (const cls of classes) {
     const key = dayKey(cls.startsAt);
@@ -211,13 +212,11 @@ function WeekStrip({ now, days }: { now: Date; days: Day[] }) {
 function ClassRow({
   cls,
   now,
-  sub,
   reminderOn,
   remindersEnabled,
 }: {
-  cls: ClassDoc;
+  cls: ClassSession;
   now: Date;
-  sub: SubscriptionDoc;
   reminderOn: boolean;
   remindersEnabled: boolean;
 }) {
@@ -225,7 +224,6 @@ function ClassRow({
   const live = state === "open" || state === "waiting_for_link";
   const reminderAt = new Date(cls.startsAt.getTime() - REMINDER_BEFORE_MS);
   const showReminder = remindersEnabled && reminderAt > now;
-  const exams = cls.exams.filter((e) => sub.exams.includes(e));
 
   return (
     <article
@@ -241,7 +239,7 @@ function ClassRow({
           {live && now < cls.startsAt && <Chip tone="yellow">Starts in {startsIn(cls.startsAt, now)}</Chip>}
           {live && now >= cls.startsAt && <Chip tone="yellow">Live now</Chip>}
           {state === "ended" && <Chip tone="stone">Ended</Chip>}
-          <ExamChips exams={exams} />
+          <ExamChips exams={cls.exams} />
         </div>
       </div>
       <div className="min-w-0 lg:flex-1">
@@ -278,7 +276,7 @@ function CalendarWeek({ now, days }: { now: Date; days: Day[] }) {
             </h2>
             {day?.classes.map((cls) => (
               <Link
-                key={String(cls._id)}
+                key={sessionKey(cls)}
                 href={`/classes/${cls._id}`}
                 className={`flex flex-col gap-0.5 rounded-lg border-l-4 bg-brand-soft p-2 text-[12.5px] hover:bg-brand-border ${
                   joinState(cls, now) === "ended" ? "border-line-strong opacity-60" : "border-brand"

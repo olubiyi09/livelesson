@@ -8,8 +8,10 @@ import { hasConsent, isStaff, nextStepPath, requireUser } from "@/lib/auth/users
 import { collections } from "@/lib/db/collections";
 import { markPaid, startCheckout } from "@/lib/payments/checkout";
 import { isPayChannel } from "@/lib/payments/paystack";
+import { HOUR_MS, hitRateLimit, waitText } from "@/lib/rate-limit";
 import { requestOrigin } from "@/lib/request";
-import { getPackage, setClassReminder, setEmailReminders } from "@/lib/student/data";
+import { getPlan } from "@/lib/plan";
+import { setClassReminder, setEmailReminders } from "@/lib/student/data";
 
 async function requireStudent() {
   const user = await requireUser();
@@ -17,16 +19,17 @@ async function requireStudent() {
   return user;
 }
 
-/** "Pay ₦…" on the payment page: opens Paystack (or the test page) for the chosen method. */
+/** "Pay ₦…" on the checkout page: opens Paystack (or the test page) for the All-in-One package. */
 export async function payAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireStudent();
   if (!hasConsent(user)) {
     return { error: "A parent or guardian needs to confirm your account before you can pay." };
   }
-  const pkg = await getPackage(String(formData.get("packageId") ?? ""));
-  if (!pkg) return { error: "That package is no longer available." };
+  const pkg = await getPlan();
   const channel = formData.get("channel");
   if (!isPayChannel(channel)) return { error: "Choose how you want to pay." };
+  const limit = await hitRateLimit(`checkout:user:${user.id}`, 10, HOUR_MS);
+  if (!limit.ok) return { error: `Too many payment attempts. Please wait ${waitText(limit.retryInSeconds)} and try again.` };
 
   const result = await startCheckout({ userId: user.id, email: user.email, pkg, channel, origin: await requestOrigin() });
   if (!result.ok) return { error: result.error };
@@ -40,7 +43,7 @@ export async function payTestAction(formData: FormData) {
   const reference = String(formData.get("reference") ?? "");
   const { subscriptions } = await collections();
   const sub = await subscriptions.findOne({ _id: reference, userId: user.id, provider: "test" });
-  if (!sub) redirect("/packages");
+  if (!sub) redirect("/subscribe");
   await markPaid(reference, {
     amountNaira: sub.amount,
     channel: sub.channel,
@@ -62,7 +65,8 @@ export async function cancelTestPaymentAction(formData: FormData) {
 
 export async function setClassReminderAction(classId: string, on: boolean) {
   const user = await requireStudent();
-  await setClassReminder(user.id, classId, on);
+  // Values from the browser: check their types too.
+  await setClassReminder(user.id, String(classId), on === true);
   revalidatePath("/classes");
 }
 

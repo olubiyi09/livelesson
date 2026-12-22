@@ -5,7 +5,7 @@ import { AuthHeading, FormSkeleton, MobileLogo } from "@/components/auth/AuthPar
 import { isStaff, nextStepPath, requireUser } from "@/lib/auth/users";
 import { SetPasswordForm } from "./SetPasswordForm";
 
-export const metadata: Metadata = { title: "Set a new password – LessonLive" };
+export const metadata: Metadata = { title: "Set a new password – LiveLesson" };
 
 export default function SetPasswordPage() {
   return (

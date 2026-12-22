@@ -34,7 +34,6 @@ const steps: { step: string; tone: Tone; title: string; points: string[] }[] = [
     points: [
       "Your teacher uploads the class notes as a PDF, so a missed class is not lost",
       "Practise past questions on CatchUp Edu",
-      "A reminder by email before every class",
       "Notes stay under each subject for revision",
     ],
   },
@@ -54,7 +53,7 @@ export function ClassExperience() {
             Relaxed, clear, and you are never left behind
           </h2>
         </div>
-        <ButtonLink href="/signup">Sign up</ButtonLink>
+        <ButtonLink href="/login">Sign up</ButtonLink>
       </div>
       <p className="mb-6 max-w-[760px] text-base text-muted sm:text-[17px]">
         In a crowded classroom it can be hard to ask a question. Here you can

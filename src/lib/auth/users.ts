@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { collections } from "@/lib/db/collections";
 import { formatNigerianPhone } from "@/lib/validation";
-import { getAuth } from "./auth";
+import { STAFF_SESSION_MS, getAuth } from "./auth";
 import {
   MAX_CODE_ATTEMPTS,
   RESEND_COOLDOWN_MS,
@@ -15,7 +15,8 @@ import {
   isProduction,
   sha256,
 } from "./crypto";
-import { sendSms } from "./notify";
+import { HOUR_MS, hitRateLimit } from "@/lib/rate-limit";
+import { isSmsConfigured, sendSms } from "./notify";
 import { isStaffRole, type Role } from "./roles";
 import type { Profile, SignupState, User } from "./types";
 
@@ -51,6 +52,13 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const { id, email, name, image, role, mustChangePassword } = session.user;
+  // Teacher and admin sessions last 12 hours from log-in, also ones made
+  // before that limit existed. An older one is ended here.
+  if (isStaffRole(role) && Date.now() - new Date(session.session.createdAt).getTime() > STAFF_SESSION_MS) {
+    const ctx = await getAuth().$context;
+    await ctx.internalAdapter.deleteSession(session.session.token);
+    return null;
+  }
   const { profiles } = await collections();
   const doc = await profiles.findOne({ _id: id });
   return {
@@ -130,7 +138,11 @@ export async function saveProfile(userId: string, profile: Profile) {
 
 export type StartConsentResult =
   | { ok: true }
-  | { ok: false; reason: "cooldown"; retryInSeconds: number };
+  | { ok: false; reason: "cooldown" | "limited"; retryInSeconds: number }
+  | { ok: false; reason: "unavailable" };
+
+/** Consent texts one student can send in a day, to any numbers (each costs money and reaches a real phone). */
+const CONSENT_SENDS_PER_DAY = 5;
 
 function secondsLeft(sentAt: Date) {
   return Math.max(0, Math.ceil((sentAt.getTime() + RESEND_COOLDOWN_MS - Date.now()) / 1000));
@@ -148,11 +160,14 @@ export async function startGuardianConsent(
   const { profiles, consents } = await collections();
   const doc = await profiles.findOne({ _id: userId });
   if (!doc?.profile) throw new Error("Profile missing");
+  if (!isSmsConfigured()) return { ok: false, reason: "unavailable" };
 
   const old = doc.guardian && (await consents.findOne({ _id: doc.guardian.consentKey }));
   if (old && old.phone === phone && secondsLeft(old.codeSentAt) > 0) {
     return { ok: false, reason: "cooldown", retryInSeconds: secondsLeft(old.codeSentAt) };
   }
+  const limit = await hitRateLimit(`consent-send:user:${userId}`, CONSENT_SENDS_PER_DAY, 24 * HOUR_MS);
+  if (!limit.ok) return { ok: false, reason: "limited", retryInSeconds: limit.retryInSeconds };
 
   const token = generateToken();
   const code = generateCode();
@@ -180,7 +195,7 @@ export async function startGuardianConsent(
 
   await sendSms(
     phone,
-    `LessonLive: ${doc.profile.name} wants to join live classes and needs your consent. Open ${link} and enter code ${code}.`,
+    `LiveLesson: ${doc.profile.name} wants to join live classes and needs your consent. Open ${link} and enter code ${code}.`,
   );
   return { ok: true };
 }
@@ -235,15 +250,20 @@ export async function getConsentView(token: string): Promise<ConsentView> {
 
 export type GiveConsentResult =
   | { ok: true }
-  | { ok: false; reason: "invalid" | "expired_code" | "too_many" }
+  | { ok: false; reason: "invalid" | "expired_code" | "too_many" | "own_account" }
   | { ok: false; reason: "wrong"; attemptsLeft: number };
 
-export async function giveConsent(token: string, code: string): Promise<GiveConsentResult> {
+/** Who opened the consent page, kept with the consent as evidence (NDPA 2023). */
+export type ConsentVisitor = { userId?: string; ip: string; userAgent: string };
+
+export async function giveConsent(token: string, code: string, visitor: ConsentVisitor): Promise<GiveConsentResult> {
   const { consents, profiles } = await collections();
   const key = sha256(token);
   const consent = await consents.findOne({ _id: key });
   if (!consent) return { ok: false, reason: "invalid" };
   if (consent.givenAt) return { ok: true };
+  // The student cannot confirm for themselves while signed in on this device.
+  if (visitor.userId === consent.userId) return { ok: false, reason: "own_account" };
   if (consent.expiresAt.getTime() < Date.now()) return { ok: false, reason: "invalid" };
   if (consent.codeExpiresAt.getTime() < Date.now()) return { ok: false, reason: "expired_code" };
   if (consent.attempts >= MAX_CODE_ATTEMPTS) return { ok: false, reason: "too_many" };
@@ -264,7 +284,10 @@ export async function giveConsent(token: string, code: string): Promise<GiveCons
   const givenAt = new Date();
   await consents.updateOne(
     { _id: key, givenAt: { $exists: false } },
-    { $set: { givenAt }, $unset: { devCode: "" } },
+    {
+      $set: { givenAt, givenFrom: { ip: visitor.ip, userAgent: visitor.userAgent.slice(0, 300) } },
+      $unset: { devCode: "" },
+    },
   );
   await profiles.updateOne(
     { _id: consent.userId, "guardian.consentKey": key },
@@ -283,9 +306,12 @@ export async function resendConsentCode(
   if (!consent || consent.givenAt || consent.expiresAt.getTime() < Date.now()) {
     return { ok: false, reason: "invalid" };
   }
+  if (!isSmsConfigured()) return { ok: false, reason: "unavailable" };
   if (secondsLeft(consent.codeSentAt) > 0) {
     return { ok: false, reason: "cooldown", retryInSeconds: secondsLeft(consent.codeSentAt) };
   }
+  const limit = await hitRateLimit(`consent-resend:${key}`, CONSENT_SENDS_PER_DAY, 24 * HOUR_MS);
+  if (!limit.ok) return { ok: false, reason: "limited", retryInSeconds: limit.retryInSeconds };
 
   const code = generateCode();
   const now = new Date();
@@ -301,6 +327,6 @@ export async function resendConsentCode(
       },
     },
   );
-  await sendSms(consent.phone, `LessonLive: your consent code is ${code}.`);
+  await sendSms(consent.phone, `LiveLesson: your consent code is ${code}.`);
   return { ok: true };
 }

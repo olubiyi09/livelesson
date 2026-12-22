@@ -4,14 +4,14 @@ const rows = [
   ["Live teacher, with chat and questions in class", "Every class"],
   ["Class notes posted under each subject", "Every class"],
   ["Timetable and email reminders for every class", "Every class"],
-  ["Access to CatchUp Edu to practise past questions", "Every package"],
+  ["Access to CatchUp Edu to practise past questions", "Included"],
 ];
 
 export function WhyUs() {
   return (
     <section aria-labelledby="why-title" className="container-page pb-12">
       <h2 id="why-title" className="mb-2 text-[28px] sm:text-[34px]">
-        Why students choose LessonLive
+        Why students choose LiveLesson
       </h2>
       <p className="mb-6 text-muted">
         Other apps offer live lessons and recordings too. Here is what we focus
@@ -30,7 +30,7 @@ export function WhyUs() {
                   scope="col"
                   className="eyebrow border-b border-line px-3.5 py-2.5 text-brand-dark"
                 >
-                  LessonLive
+                  LiveLesson
                 </th>
               </tr>
             </thead>

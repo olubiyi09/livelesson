@@ -28,7 +28,7 @@ export type SignupState = {
   guardian?: Guardian;
 };
 
-/** The signed-in user: Better Auth account details plus LessonLive sign-up details. */
+/** The signed-in user: Better Auth account details plus LiveLesson sign-up details. */
 export type User = SignupState & {
   id: string;
   email: string;

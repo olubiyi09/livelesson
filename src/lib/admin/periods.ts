@@ -1,4 +1,4 @@
-/** How long a package lasts, as offered in the package form. */
+/** How long the subscription lasts, as offered in the Edit package form. */
 export const PERIODS = [
   { value: "30", label: "One month" },
   { value: "90", label: "One term" },

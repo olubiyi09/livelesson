@@ -9,9 +9,9 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Icon, icons } from "@/components/ui/Icon";
 import { WHATSAPP_SUPPORT_URL } from "@/lib/site";
 import { getStudent } from "@/lib/student/context";
-import { coversClass, getClass } from "@/lib/student/data";
+import { getClass } from "@/lib/student/data";
 
-export const metadata: Metadata = { title: "Join class – LessonLive" };
+export const metadata: Metadata = { title: "Join class – LiveLesson" };
 
 export default function ClassPage({ params }: PageProps<"/classes/[id]">) {
   return (
@@ -24,8 +24,8 @@ export default function ClassPage({ params }: PageProps<"/classes/[id]">) {
 async function ClassDetail({ params }: Pick<PageProps<"/classes/[id]">, "params">) {
   const { id } = await params;
   const { subscription, now } = await getStudent();
-  const cls = await getClass(id);
-  if (!cls || !subscription || !coversClass(subscription, cls)) notFound();
+  const cls = await getClass(id, now);
+  if (!cls || !subscription) notFound();
 
   return (
     <>
@@ -36,7 +36,7 @@ async function ClassDetail({ params }: Pick<PageProps<"/classes/[id]">, "params"
         </div>
       </PageHeader>
       <PageBody narrow>
-        <NextClassCard cls={cls} now={now} exams={subscription.exams} heading="h1" />
+        <NextClassCard cls={cls} now={now} heading="h1" />
         <p className="text-[13.5px] text-muted">This opens your teacher&apos;s class link. We also email it to you before class.</p>
 
         <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4">

@@ -5,24 +5,24 @@ import { signOutAction } from "@/app/(auth)/login/actions";
 import { FormSkeleton } from "@/components/auth/AuthParts";
 import { EmailRemindersSwitch } from "@/components/student/EmailRemindersSwitch";
 import { ExamChips, channelLabel, initials } from "@/components/student/parts";
+import { Chip } from "@/components/ui/Chip";
 import { PageBody, PageHeader } from "@/components/student/StudentHeader";
 import { ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { Icon, icons } from "@/components/ui/Icon";
 import { formatNaira } from "@/lib/packages";
 import { getStudent } from "@/lib/student/context";
-import { getPackage, getPaymentHistory, getReminderSettings, termUsedPercent } from "@/lib/student/data";
+import { EXAMS } from "@/lib/exams";
+import { getPlan } from "@/lib/plan";
+import { getPaymentHistory, getReminderSettings, termUsedPercent } from "@/lib/student/data";
 import { formatDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Account – LessonLive" };
+export const metadata: Metadata = { title: "Account – LiveLesson" };
 
 export default function AccountPage() {
   return (
     <>
       <PageHeader>
-        <h1 className="text-[22px]">
-          <span className="lg:hidden">Me</span>
-          <span className="hidden lg:inline">Account</span>
-        </h1>
+        <h1 className="text-[22px]">Account</h1>
       </PageHeader>
       <Suspense fallback={<div className="p-6"><FormSkeleton rows={4} /></div>}>
         <Account />
@@ -36,7 +36,7 @@ async function Account() {
   const [history, reminders, renewPkg] = await Promise.all([
     getPaymentHistory(user.id),
     getReminderSettings(user.id),
-    subscription ? getPackage(subscription.packageId) : null,
+    getPlan(),
   ]);
   const used = subscription ? termUsedPercent(subscription, now) : 0;
   const details = [profile.classLevel, profile.state, profile.phone].filter(Boolean).join(" · ");
@@ -51,11 +51,6 @@ async function Account() {
           <h2 className="text-[18px]">{profile.name}</h2>
           <p className="text-[12.5px] text-muted">{details}</p>
           <p className="truncate text-[12.5px] text-muted">{user.email}</p>
-          {subscription && (
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <ExamChips exams={subscription.exams} />
-            </div>
-          )}
         </div>
       </section>
 
@@ -66,27 +61,29 @@ async function Account() {
         </div>
         {subscription ? (
           <>
-            <b className="font-display text-[20px] font-semibold">{subscription.packageName}</b>
-            <p className="text-[13.5px] text-body-on-soft">Expires {formatDate(subscription.expiresAt!)} · one payment for the term</p>
+            <b className="font-display text-[20px] font-semibold">{subscription.packageName} package</b>
+            <div className="flex flex-wrap gap-1.5">
+              <ExamChips exams={[...EXAMS]} onGreen />
+              <Chip tone="stone">All subjects</Chip>
+            </div>
+            <p className="text-[13.5px] text-body-on-soft">Valid until {formatDate(subscription.expiresAt!)} · one payment for the term</p>
             <div className="h-2 overflow-hidden rounded-full bg-white" role="progressbar" aria-label="Term used" aria-valuenow={used} aria-valuemin={0} aria-valuemax={100}>
               <i className="block h-full rounded-full bg-brand" style={{ width: `${used}%` }} />
             </div>
             <div className="mt-1 grid grid-cols-2 gap-2">
-              {renewPkg?.active && renewPkg.price ? (
-                <ButtonLink href={`/packages/${renewPkg._id}/pay`}>Renew</ButtonLink>
-              ) : (
-                <span />
-              )}
-              <ButtonLink href="/packages" variant="secondary">
-                See packages
+              {renewPkg.active && renewPkg.price ? <ButtonLink href="/subscribe/pay">Renew</ButtonLink> : <span />}
+              <ButtonLink href="/subscribe" variant="secondary">
+                See package
               </ButtonLink>
             </div>
           </>
         ) : (
           <>
-            <p className="text-[13.5px] text-body-on-soft">You have not chosen a package yet.</p>
-            <ButtonLink href="/packages" className="self-start">
-              See packages
+            <p className="text-[13.5px] text-body-on-soft">
+              You have not subscribed yet. One All-in-One package covers every exam and subject.
+            </p>
+            <ButtonLink href="/subscribe" className="self-start">
+              Subscribe
             </ButtonLink>
           </>
         )}
@@ -103,7 +100,7 @@ async function Account() {
           history.map((p) => (
             <Link key={p._id} href={`/account/receipts/${p._id}`} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0 last:pb-0 hover:bg-canvas/60">
               <span className="min-w-0 flex-1">
-                <b className="block truncate">{p.packageName}</b>
+                <b className="block truncate">{p.packageName} package</b>
                 <span className="text-[12.5px] text-muted">
                   {formatDate(p.paidAt!)} · {channelLabel(p.channel)}
                 </span>
@@ -124,9 +121,9 @@ async function Account() {
           </span>
           <EmailRemindersSwitch on={reminders.emailReminders} labelledBy="email-reminders-label" />
         </div>
-        <Link href="/packages" className="flex min-h-14 items-center gap-3 px-4 hover:bg-canvas/60">
+        <Link href="/subscribe" className="flex min-h-14 items-center gap-3 px-4 hover:bg-canvas/60">
           <Icon d={icons.notes} className="size-5" />
-          <span className="flex-1 font-semibold">{subscription ? "My package" : "Packages"}</span>
+          <span className="flex-1 font-semibold">{subscription ? "My package" : "Subscribe"}</span>
           <Icon d={icons.chevronRight} className="size-5 text-muted" />
         </Link>
         <Link href="/help" className="flex min-h-14 items-center gap-3 px-4 hover:bg-canvas/60">

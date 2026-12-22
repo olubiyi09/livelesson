@@ -1,11 +1,12 @@
 import { buttonClasses } from "@/components/ui/Button";
-import type { ClassDoc } from "@/lib/db/collections";
+import type { ClassSession } from "@/lib/db/collections";
 import type { JoinState } from "@/lib/student/data";
 import { JOIN_OPENS_BEFORE_MS, formatTime } from "@/lib/time";
 
 /**
- * The Join button, or a note saying when it will appear. It is a plain link
- * (not prefetched) because opening it records attendance.
+ * The Join button, or a note saying when it will appear. It is a form that
+ * POSTs (opening it records attendance, and a GET must never change data);
+ * it opens the class in a new tab.
  */
 export function JoinButton({
   cls,
@@ -14,7 +15,7 @@ export function JoinButton({
   label = "Join now",
   dark = true,
 }: {
-  cls: ClassDoc;
+  cls: ClassSession;
   state: JoinState;
   size?: "sm" | "md" | "lg";
   label?: string;
@@ -22,9 +23,11 @@ export function JoinButton({
 }) {
   if (state === "open") {
     return (
-      <a href={`/classes/${cls._id}/go`} target="_blank" rel="noopener" className={buttonClasses({ variant: dark ? "sun" : "primary", size, className: dark ? "w-full" : "" })}>
-        {label}
-      </a>
+      <form action={`/classes/${cls._id}/go`} method="post" target="_blank" className={dark ? "w-full" : ""}>
+        <button type="submit" className={buttonClasses({ variant: dark ? "sun" : "primary", size, className: dark ? "w-full" : "" })}>
+          {label}
+        </button>
+      </form>
     );
   }
   const text =

@@ -22,7 +22,7 @@ const problems = [
     problem: "English and Maths decide the result",
     detail:
       "In 2025, only 62.96% of WASSCE school candidates got five credits including English and Maths, down from 72.12% in 2024.",
-    fix: "Live English and Maths in every package",
+    fix: "Live English and Maths classes in your package",
     fixDetail:
       "You also get access to CatchUp Edu to practise past questions between classes.",
     source: (
@@ -48,7 +48,7 @@ export function WhyStudentsStruggle() {
         <div className="mb-7 flex flex-col gap-2">
           <span className="eyebrow text-forest-muted">Why students struggle</span>
           <h2 id="why-title" className="max-w-[760px] text-[28px] sm:text-[34px]">
-            Three problems we built LessonLive to fix
+            Three problems we built LiveLesson to fix
           </h2>
         </div>
 
@@ -59,7 +59,7 @@ export function WhyStudentsStruggle() {
               <h3 className="text-[22px] leading-[1.2]">{p.problem}</h3>
               <p className="text-muted">{p.detail}</p>
               <hr className="border-line" />
-              <Chip>How LessonLive helps</Chip>
+              <Chip>How LiveLesson helps</Chip>
               <p className="font-semibold">{p.fix}</p>
               <p className="text-muted">{p.fixDetail}</p>
               {p.source && <p className="source-note">{p.source}</p>}
@@ -68,7 +68,7 @@ export function WhyStudentsStruggle() {
         </div>
 
         <div className="mt-7 flex flex-wrap gap-x-4 gap-y-3">
-          <ButtonLink href="/signup" variant="sun" className="min-h-[52px]!">
+          <ButtonLink href="/login" variant="sun" className="min-h-[52px]!">
             Sign up
           </ButtonLink>
           <ButtonLink

@@ -1,4 +1,4 @@
-/** Exams LessonLive prepares students for, and the profile options used during sign-up. */
+/** Exams LiveLesson prepares students for, and the profile options used during sign-up. */
 
 export const EXAMS = ["JAMB", "WAEC", "NECO", "GCE"] as const;
 export type ExamCode = (typeof EXAMS)[number];

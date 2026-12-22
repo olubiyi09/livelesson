@@ -7,7 +7,7 @@ import { getAdmin } from "@/lib/admin/context";
 import { listStudents, type StudentStatus } from "@/lib/admin/data";
 import { formatDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Users – LessonLive admin" };
+export const metadata: Metadata = { title: "Users – LiveLesson admin" };
 
 const statusChip: Record<StudentStatus, { tone: "green" | "yellow" | "red" | "stone"; label: string }> = {
   active: { tone: "green", label: "Active" },
@@ -37,14 +37,14 @@ async function Users({ searchParams }: Pick<PageProps<"/admin/users">, "searchPa
       </AdminHeader>
       <AdminBody>
         <Table
-          head={["Student", "Email", "Package", "Status", "Access until"]}
+          head={["Student", "Email", "Subscription", "Status", "Access until"]}
           empty={!students.length && <p className="p-4 text-[14px] text-muted">{search ? "No students match." : "No students yet."}</p>}
         >
           {students.map((s) => (
             <tr key={s.id}>
               <td className="font-semibold">{s.name}</td>
               <td className="text-muted">{s.email}</td>
-              <td>{s.packageName ?? <span className="text-muted">No package yet</span>}</td>
+              <td>{s.packageName ?? <span className="text-muted">None yet</span>}</td>
               <td>
                 <StatusChip tone={statusChip[s.status].tone}>{statusChip[s.status].label}</StatusChip>
               </td>

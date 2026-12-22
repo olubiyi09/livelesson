@@ -12,7 +12,7 @@ import { getGuardianStatus, needsGuardian, nextStepPath, requireUser } from "@/l
 import { resendGuardianLinkAction } from "../actions";
 import { GuardianForm } from "./GuardianForm";
 
-export const metadata: Metadata = { title: "Parent or guardian consent – LessonLive" };
+export const metadata: Metadata = { title: "Parent or guardian consent – LiveLesson" };
 
 export default function GuardianPage({ searchParams }: PageProps<"/onboarding/guardian">) {
   return (
@@ -78,7 +78,7 @@ async function GuardianEntry({ searchParams }: Pick<PageProps<"/onboarding/guard
         </Link>
       </div>
       <Notice>
-        You can pay for a package and join classes as soon as they confirm. If they do not have a
+        You can subscribe and join classes as soon as they confirm. If they do not have a
         smartphone, the code in the text message works on any phone that can
         open the link.
       </Notice>

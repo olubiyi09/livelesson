@@ -9,7 +9,7 @@ import type { AnnouncementDoc } from "@/lib/db/collections";
 import { isEmailConfigured } from "@/lib/email/send";
 import { formatShortDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Announcements – LessonLive admin" };
+export const metadata: Metadata = { title: "Announcements – LiveLesson admin" };
 
 export default function AnnouncementsPage() {
   return (
@@ -25,7 +25,7 @@ export default function AnnouncementsPage() {
 function describe(a: AnnouncementDoc) {
   const who = a.audience.length === 2 ? "Students and teachers" : a.audience[0] === "teachers" ? "Teachers" : "Students";
   const how = [a.inApp && "In-app", a.email && "email"].filter(Boolean).join(" and ");
-  return `${who}${a.exam ? ` (${a.exam})` : ""} · ${how.charAt(0).toUpperCase()}${how.slice(1)}`;
+  return `${who}${a.subscribersOnly || a.exam ? " (subscribers)" : ""} · ${how.charAt(0).toUpperCase()}${how.slice(1)}`;
 }
 
 async function Announcements() {

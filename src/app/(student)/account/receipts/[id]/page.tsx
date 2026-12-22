@@ -9,10 +9,9 @@ import { PageBody, PageHeader } from "@/components/student/StudentHeader";
 import { formatNaira } from "@/lib/packages";
 import { getStudent } from "@/lib/student/context";
 import { getReceipt } from "@/lib/student/data";
-import { SUBJECTS } from "@/lib/subjects";
 import { formatDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Receipt – LessonLive" };
+export const metadata: Metadata = { title: "Receipt – LiveLesson" };
 
 export default function ReceiptPage({ params }: PageProps<"/account/receipts/[id]">) {
   return (
@@ -32,9 +31,8 @@ async function Receipt({ params }: Pick<PageProps<"/account/receipts/[id]">, "pa
     ["Receipt number", receipt._id],
     ["Date paid", formatDate(receipt.paidAt!)],
     ["Paid by", `${profile.name} (${user.email})`],
-    ["Package", receipt.packageName],
-    ["Exams", receipt.exams.join(", ")],
-    ["Subjects", receipt.subjects.map((s) => SUBJECTS[s].name).join(", ")],
+    ["Package", `${receipt.packageName} package`],
+    ["Includes", "All exams (JAMB, WAEC, NECO, GCE) and all subjects"],
     ["Valid", `${formatDate(receipt.startsAt!)} to ${formatDate(receipt.expiresAt!)}`],
     ["Paid with", paidWithLabel(receipt)],
   ];
